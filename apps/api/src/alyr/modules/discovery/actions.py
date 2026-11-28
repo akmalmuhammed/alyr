@@ -536,7 +536,7 @@ async def get_checks(conn: asyncpg.Connection, caller: Caller, args: dict) -> di
     columns = [
         {"id": r.id, "part": r.part, "label": w.pick(w.CHECK_NAMES[r.id], lang),
          "pack": packs_of.get(r.id, "core"), "first_party": r.id in own}
-        for r in engine.ALL_RULES
+        for r in engine.ALL_RULES if r.id in packs_of or r.id not in engine.family_rules.RULE_BY_ID
     ]
     now = _states(last["checks"]) if last else {}
     answer = {

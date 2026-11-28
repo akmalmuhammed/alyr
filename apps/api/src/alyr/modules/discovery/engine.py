@@ -49,6 +49,7 @@ from alyr.modules.discovery.connectors import ConnectorError, Location, RunConte
 from alyr.modules.discovery.connectors import places as places_read
 from alyr.modules.discovery.connectors.manual import STALE_AFTER_DAYS
 from alyr.modules.discovery.errors import DiscoveryError
+from alyr.modules.discovery.packs import family_rules
 from alyr.modules.discovery.packs import store as pack_store
 from alyr.modules.discovery.words import ERRORS, STEP_SUMMARIES
 
@@ -80,7 +81,7 @@ FIRSTPARTY_RULES: tuple[rules.Rule, ...] = tuple(
 )
 # Every rule a check-up may run, and the packs that choose among them. `PACKS` is read at call time
 # (`engine.PACKS`), so a new pack handed to `packs.Registry.from_data` runs with no other change.
-ALL_RULES: tuple[rules.Rule, ...] = rules.RULES + FIRSTPARTY_RULES
+ALL_RULES: tuple[rules.Rule, ...] = rules.RULES + FIRSTPARTY_RULES + family_rules.FAMILY_RULES
 RULE_BY_ID: dict[str, rules.Rule] = {r.id: r for r in ALL_RULES}
 PACKS = packs.Registry.from_data(
     packs.PACKS, [r.id for r in ALL_RULES], [r.id for r in FIRSTPARTY_RULES]
@@ -547,7 +548,8 @@ async def _first_party(db: Database, tenant_id: UUID, now: datetime):
         return None
     try:
         async with db.tenant(tenant_id, readonly=True) as conn:
-            return await _firstparty.first_party_facts(conn, tenant_id, now)
+            fp = await _firstparty.first_party_facts(conn, tenant_id, now)
+            return await family_rules.with_family(conn, fp)
     except Exception:  # noqa: BLE001 - a missing input is "not measured", not a failed check-up
         log.exception("discovery first-party facts failed for %s", tenant_id)
         return None
@@ -613,6 +615,7 @@ def _evidence(outcome: rules.Outcome, snapshot: Snapshot) -> list[dict]:
     # What the business's own website said was read from it, at the time it was read, whatever
     # the connection of the run (Discovery 2.0).
     site = place.website if place and isinstance(place.website, connectors.SiteWebsite) else None
+    pages = place.pages if place else None
     # What Google's public listing said, read live (`connectors/places.py`): labelled `google`, so
     # `retention.py` removes it after 30 days, and dated when it was read. A listing merged from a
     # recorded round and the live read is Google's only in the fields Google won
@@ -625,7 +628,9 @@ def _evidence(outcome: rules.Outcome, snapshot: Snapshot) -> list[dict]:
 
     def item(e) -> dict:
         google = google_of(e.label) if e.where == "listing" else None
-        if site and e.where == "website":
+        if pages and pages.read_at and e.where == "site_pages":  # the family checks
+            when, source = pages.read_at.isoformat(), "website"
+        elif site and e.where == "website":
             when, source = (site.read_at.isoformat() if site.read_at else seen), "website"
         elif google is not None:
             when, source = (google.read_at.isoformat() if google.read_at else seen), google.source

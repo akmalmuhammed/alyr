@@ -157,6 +157,7 @@ class FirstPartyFacts:
     # place id -> the WhatsApp number a person confirmed for that place (a branch may answer on its
     # own number). The business's `whatsapp` stands for a place only when it is the only place.
     place_whatsapp: Mapping[UUID, str] = field(default_factory=dict)
+    family: object | None = None  # what the family checks need (`packs/family_rules.py`)
 
     def whatsapp_of(self, location, places: int) -> str | None:
         """The number a place's WhatsApp links should point to: the one confirmed for it, else the

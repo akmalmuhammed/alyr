@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from alyr.modules.discovery import engine, packs, proposals, rules
+from alyr.modules.discovery.packs import family_rules
 from discovery_proposals_support import activity
 from discovery_support import by_rule, discovery_shop, findings, run_check_up, turn_on_sample
 from test_consent import owner_sql
@@ -58,14 +59,16 @@ def test_every_role_reads_the_packs_with_titles_in_both_languages_trades_and_cou
     assert core["kind"] == "core" and core["checks"] == core["total_checks"] == CORE
     assert core["title"] == core["title_ar"] and core["title_en"]
     food = items["food"]
-    assert food["total_checks"] == CORE and food["checks"] == 0
+    assert food["total_checks"] == CORE + 2 and food["checks"] == 2  # menu and order link
     assert {t["key"] for t in food["trades"]} == {"restaurant", "cafe", "bakery"}
     assert all(t["title_en"] and t["title_ar"] and t["title"] == t["title_ar"]
                for t in food["trades"])
     clinic = next(t for t in items["appointments"]["trades"] if t["key"] == "clinic")
     assert clinic["overlays"] == ["health"]
     assert items["health"]["never_edit"] == ["services", "offers"]
-    assert items["online_seller"]["skip"] == ["website_location_missing"]
+    assert items["online_seller"]["skip"] == [
+        "website_location_missing", "listing_missing", "listing_unclaimed", "hours_missing",
+        "category_missing", "photos_few"]
     assert items["health"]["total_checks"] is None
 
 
@@ -83,7 +86,7 @@ def test_a_business_starts_with_the_pack_of_its_type_and_no_type_means_the_core(
     set_type(shop, "salon")
     answer = shop.owner.get(f"{BASE}/pack").json()
     assert (answer["family"], answer["trade"], answer["chosen"]) == ("appointments", "salon", False)
-    assert answer["business_type"] == "salon" and answer["checks"] == CORE
+    assert answer["business_type"] == "salon" and answer["checks"] == CORE + 3
     assert [p["id"] for p in answer["packs"]] == ["core", "appointments"]
     set_type(shop, "clinic")
     clinic = shop.admin.get(f"{BASE}/pack").json()
@@ -152,7 +155,7 @@ def test_a_check_up_keeps_its_pack_and_the_overview_says_n_of_m_checks_match(sho
     kept = last_run(shop)
     assert kept["pack"] == {"family": "food", "trade": "bakery", "overlays": [],
                             "packs": ["core", "food"]}
-    assert {e["pack"] for e in kept["checks"]} == {"core"}
+    assert {e["pack"] for e in kept["checks"]} == {"core", "food"}
     checks = shop.agent.get(f"{BASE}/overview").json()["checks"]
     states = [e["state"] for e in kept["checks"]]
     assert checks["matched"] == states.count("pass")
@@ -162,11 +165,13 @@ def test_a_check_up_keeps_its_pack_and_the_overview_says_n_of_m_checks_match(sho
     assert (checks["family"], checks["trade"]) == ("food", "bakery")
     assert [(p["id"], p["kind"]) for p in checks["by_pack"]] == [("core", "core"),
                                                                 ("food", "family")]
-    core = checks["by_pack"][0]
-    assert {k: core[k] for k in ("matched", "measured", "total", "not_measured")} == {
-        k: checks[k] for k in ("matched", "measured", "total", "not_measured")}
-    assert checks["by_pack"][1] | {"id": None, "kind": None} == {
-        "id": None, "kind": None, "matched": 0, "measured": 0, "total": 0, "not_measured": 0}
+    core, food = checks["by_pack"]
+    for k in ("matched", "measured", "total", "not_measured"):
+        assert core[k] + food[k] == checks[k]
+    # five places: a menu at four of them (Al Wakra has none yet); this shop takes no orders on
+    # ALYR, so its order link is not measured anywhere
+    assert {k: food[k] for k in ("matched", "measured", "total", "not_measured")} == {
+        "matched": 4, "measured": 5, "total": 10, "not_measured": 5}
 
 
 def test_before_any_check_up_every_count_is_zero(shop):
@@ -183,16 +188,18 @@ def test_an_online_seller_is_not_checked_for_an_address_and_its_old_finding_is_s
     assert by_rule(findings(shop.owner)).get("website_location_missing")
     answer = put_pack(shop.owner, "online_only", "online_seller")
     assert answer.status_code == 200
-    assert json.loads(activity(shop, "pack.set")[0]["detail"])["set_aside"] == 1
+    # one finding of each of the six core checks its pack leaves out
+    assert json.loads(activity(shop, "pack.set")[0]["detail"])["set_aside"] == 6
     assert "website_location_missing" not in by_rule(findings(shop.owner))
     assert by_rule(findings(shop.owner, "skipped"))["website_location_missing"]
     run = run_check_up(shop.owner)
     kept = last_run(shop)
     assert "website_location_missing" not in {e["rule"] for e in kept["checks"]}
     assert kept["pack"]["overlays"] == ["online_seller"]
-    # the log keeps its four parts; the website part now checks nothing
+    # the log keeps its four parts; the website part now checks only the family's two: a way to
+    # enquire at every place, and delivery information (nothing sold on ALYR: not measured)
     website = next(s for s in run["steps"] if s["tool"] == "rules.website")
-    assert website["summary"] == "Checked the website: 0 passed, 0 found, 0 not measured."
+    assert website["summary"] == "Checked the website: 5 passed, 0 found, 5 not measured."
 
 
 def test_a_clinic_s_pack_takes_service_text_out_of_what_a_proposal_may_change(shop, monkeypatch):
@@ -230,7 +237,7 @@ def first_party_rule(seen: list) -> rules.Rule:
 
 def with_first_party(monkeypatch, module) -> None:
     rule = module.FIRSTPARTY_RULES[0]
-    every = rules.RULES + (rule,)
+    every = rules.RULES + (rule,) + family_rules.FAMILY_RULES
     monkeypatch.setattr(engine, "_firstparty", module)
     monkeypatch.setattr(engine, "FIRSTPARTY_RULES", (rule,))
     monkeypatch.setattr(engine, "ALL_RULES", every)

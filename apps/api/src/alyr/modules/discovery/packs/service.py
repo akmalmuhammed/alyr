@@ -28,13 +28,15 @@ def _registry() -> reg.Registry:
     return engine.PACKS  # read at call time: see engine.PACKS
 
 
-def _trade_view(trade: reg.Trade, lang: str) -> dict:
+def _trade_view(registry: reg.Registry, pack: reg.Pack, trade: reg.Trade, lang: str) -> dict:
     return {
         "key": trade.key,
         "title": trade.title(lang),
         "title_en": trade.title_en,
         "title_ar": trade.title_ar,
         "overlays": list(trade.overlays),
+        # How many checks a business of this trade gets (core, family, overlays, minus skips).
+        "checks": len(registry.select(pack.id, trade.key).rule_ids),
     }
 
 
@@ -54,7 +56,7 @@ def pack_view(registry: reg.Registry, pack: reg.Pack, lang: str) -> dict:
         "title": pack.title(lang),
         "title_en": pack.title_en,
         "title_ar": pack.title_ar,
-        "trades": [_trade_view(t, lang) for t in pack.trades],
+        "trades": [_trade_view(registry, pack, t, lang) for t in pack.trades],
         "rules": list(registry.expand(pack)),
         "checks": len(registry.expand(pack)),
         "total_checks": total,

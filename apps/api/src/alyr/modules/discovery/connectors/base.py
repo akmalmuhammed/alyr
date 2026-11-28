@@ -16,6 +16,7 @@ from typing import Protocol, runtime_checkable
 from uuid import UUID
 
 from alyr.modules.discovery import normalize
+from alyr.modules.discovery.connectors.site_pages import SitePages
 
 # The sources whose text is Google's (a snapshot's `source`, a stored review's `source`, an
 # evidence item's `source`, a proposal's `connector_kind`). Google allows a place ID to be kept;
@@ -140,6 +141,8 @@ class PlaceSnapshot:
     # after that (`engine._save_findings`).
     observed_at: datetime | None = None
     recorded_at: datetime | None = None
+    # The pages of its own website, as looked at (`site_pages.py`), for the family checks.
+    pages: SitePages | None = None
 
 
 @dataclass(frozen=True)

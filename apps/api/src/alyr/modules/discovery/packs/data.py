@@ -2,7 +2,8 @@
 
 Nothing in this file runs: it is a list of plain dictionaries and one mapping. **A new vertical is
 a new dictionary here** (or one handed to `Registry.from_data`), with no change to the engine; a
-new rule is still code (`rules.py`, `firstparty.py`) and a pack only names rules that exist.
+new rule is still code (`rules.py`, `firstparty.py`, `family_rules.py`) and a pack only names rules
+that exist.
 
 A pack is
 * `id`: its key, also the family's key for a family pack;
@@ -75,7 +76,7 @@ PACKS: tuple[dict, ...] = (
             _trade("cafe", "Café", "مقهى"),
             _trade("bakery", "Bakery and home kitchen", "مخبز ومطبخ منزلي"),
         ],
-        "rules": [],
+        "rules": ["menu_link", "order_link"],
         "overlays": [],
     },
     {
@@ -93,7 +94,7 @@ PACKS: tuple[dict, ...] = (
             _trade("clinic", "Clinic", "عيادة", "health"),
             _trade("travel", "Travel and documents", "سفر ومعاملات"),
         ],
-        "rules": [],
+        "rules": ["booking_link", "services_shown", "staff_shown"],
         "overlays": [],
     },
     {
@@ -108,7 +109,7 @@ PACKS: tuple[dict, ...] = (
             _trade("cleaning", "Cleaning", "التنظيف"),
             _trade("contractor", "Contracting", "المقاولات"),
         ],
-        "rules": [],
+        "rules": ["areas_shown", "callout_hours"],
         "overlays": [],
     },
     {
@@ -124,7 +125,7 @@ PACKS: tuple[dict, ...] = (
             _trade("electronics", "Electronics", "إلكترونيات"),
             _trade("pharmacy", "Pharmacy", "صيدلية", "health"),
         ],
-        "rules": [],
+        "rules": ["catalogue_link"],
         "overlays": [],
     },
     {
@@ -139,7 +140,7 @@ PACKS: tuple[dict, ...] = (
             _trade("school", "School", "مدرسة"),
             _trade("nursery", "Nursery", "حضانة أطفال"),
         ],
-        "rules": [],
+        "rules": ["enquiry_route"],
         "overlays": [],
     },
     {
@@ -153,7 +154,7 @@ PACKS: tuple[dict, ...] = (
             _trade("freelancer", "Freelancer", "عمل حر", "online_seller"),
             _trade("wholesale", "Wholesale and trading", "جملة وتجارة"),
         ],
-        "rules": [],
+        "rules": ["enquiry_route", "delivery_page"],
         "overlays": [],
     },
     {
@@ -165,6 +166,9 @@ PACKS: tuple[dict, ...] = (
         "trades": [],
         "rules": [],
         "overlays": [],
+        # A finding that asks for the services or the people to be written on the website is a
+        # request for such text too, so a clinic is never asked.
+        "skip": ["services_shown", "staff_shown"],
         "never_edit": ["services", "offers"],
     },
     {
@@ -176,8 +180,12 @@ PACKS: tuple[dict, ...] = (
         "trades": [],
         "rules": [],
         "overlays": [],
-        # An online seller has no address of its own to put on its website.
-        "skip": ["website_location_missing"],
+        # An online seller has no address of its own to put on its website, and no premises to put
+        # on Google Maps (research R5 3.2, `no_premises`): the checks that ask for a listing or for
+        # more on it are left out. One that only compares what is shown (hours, phone, name) stays:
+        # it is not measured without a listing, and true of one that exists.
+        "skip": ["website_location_missing", "listing_missing", "listing_unclaimed",
+                 "hours_missing", "category_missing", "photos_few"],
     },
 )
 

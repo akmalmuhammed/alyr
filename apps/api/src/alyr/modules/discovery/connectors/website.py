@@ -19,8 +19,9 @@ the Places screen). Nothing else is ever fetched.
   answers on HTTPS, and opening hours written on the page, only when the writing is clear (a day or
   a range of days, then a time range with am or pm or a 24-hour clock, every day of the week said
   once). Anything else is "not measured".
-* **Nothing else is kept.** No page text, no HTML: only the fields of `SiteWebsite`, and those only
-  in the run's snapshot. What the rules keep as evidence is theirs (`rules.py`).
+* **Nothing else is kept.** No page text, no HTML: only the fields of `SiteWebsite` and
+  `SitePages` (`site_pages.py`), and those only in the run's snapshot. What the rules keep as
+  evidence is theirs (`rules.py`).
 * **PageSpeed Insights** (Core Web Vitals) is an add-on, off unless `ALYR_DISCOVERY_PAGESPEED` is
   on and `ALYR_PAGESPEED_KEY` is set; off, `page_speed` is `None` (not measured). It sends Google
   the home page's public address and nothing about a person.
@@ -48,6 +49,7 @@ from lxml import etree
 from protego import Protego
 
 from alyr.modules.connect import ssrf
+from alyr.modules.discovery.connectors import site_pages
 from alyr.modules.discovery.connectors.base import (
     DAYS,
     Hours,
@@ -142,7 +144,8 @@ class WebsiteConnector:
                 else:
                     read[key] = await read_site(url)
             web = replace(read[key].for_location(location, url), read_at=ctx.now)
-            places.append(PlaceSnapshot(location.id, Listing(found=None), web))
+            pages = site_pages.build(read[key], ctx.now)  # for the family checks
+            places.append(PlaceSnapshot(location.id, Listing(found=None), web, pages=pages))
         return Snapshot(KIND, ctx.now, places)
 
     @staticmethod
@@ -170,6 +173,8 @@ def merge(primary: Snapshot, extra: Snapshot) -> Snapshot:
         more = added.pop(place.location_id, None)
         if more is not None and place.website is None and more.website is not None:
             place = replace(place, website=more.website)
+        if more is not None and place.pages is None and more.pages is not None:
+            place = replace(place, pages=more.pages)
         if more is not None:
             listing = merge_listing(
                 place.listing, place.observed_at or primary.taken_at,
@@ -202,6 +207,7 @@ class SiteFacts:
     page_hours: list[Hours | None] = field(default_factory=list)
     text: str = ""  # folded, only to look for the place's area; never kept
     page_speed: PageSpeed | None = None
+    marks: site_pages.Marks = field(default_factory=site_pages.Marks)  # `site_pages.py`
 
     def for_location(self, location: Location, url: str) -> SiteWebsite:
         measured = self.pages_read > 0 and not self.script_built
@@ -524,6 +530,8 @@ async def _crawl(reader: _Reader, facts: SiteFacts, host: str, port: int | None,
             if not facts.reachable:
                 return
             facts.https = urlsplit(answer.url).scheme == "https"
+        if not 200 <= answer.status < 300:
+            facts.marks.broken.add(url)
         if not (200 <= answer.status < 300) or "html" not in answer.content_type.lower():
             continue
         found = _read_page(answer)
@@ -542,6 +550,7 @@ async def _crawl(reader: _Reader, facts: SiteFacts, host: str, port: int | None,
                 queue.append(link)
         if is_home:
             queue.sort(key=_priority)  # the pages most likely to hold the details, first
+    facts.marks.complete = len(seen) == facts.pages_read + len(facts.marks.broken)
 
 
 def _add(facts: SiteFacts, page: "PageFacts") -> None:
@@ -557,6 +566,7 @@ def _add(facts: SiteFacts, page: "PageFacts") -> None:
     if not page.script_built:
         facts.page_hours.append(page.hours)
     facts.text += page.text
+    facts.marks.add(page.marks)
 
 
 # ── one page ─────────────────────────────────────────────────────────────────────────────────
@@ -605,6 +615,7 @@ class PageFacts:
     links: list[str]
     text: str
     script_built: bool
+    marks: site_pages.Marks = field(default_factory=site_pages.Marks)
 
 
 def _charset(content_type: str) -> str:
@@ -643,6 +654,7 @@ def _read_page(answer: _Answer) -> PageFacts | None:
     for pattern in WHATSAPP_IN_HTML:  # a chat button a script draws keeps its number in the page
         for number in pattern.findall(raw):
             whatsapp.setdefault(number, f"https://wa.me/{number}")
+    marks = site_pages.collect(tree, lambda href: urljoin(answer.url, href), raw)
     has_script = any(True for _ in tree.iter("script"))
     text = _visible_text(tree)
     script_built = has_script and len(text.strip()) < 80
@@ -654,6 +666,7 @@ def _read_page(answer: _Answer) -> PageFacts | None:
         links=links,
         text=_fold(text),
         script_built=script_built,
+        marks=marks,
     )
 
 
