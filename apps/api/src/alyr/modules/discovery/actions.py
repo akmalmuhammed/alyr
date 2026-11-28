@@ -228,7 +228,9 @@ async def get_overview(conn: asyncpg.Connection, caller: Caller, args: dict) -> 
     # listing may differ only on the website, which is the owner's step: P2), then any of ALYR's.
     asked = {
         r["finding_id"] for r in await conn.fetch(
-            "select distinct finding_id from discovery_proposals where status = 'proposed'"
+            "select distinct finding_id from discovery_proposals where status = 'proposed' "
+            "and target <> $1",
+            proposals.OWNERS_OWN,
         )
     }
     next_row = (
@@ -305,9 +307,11 @@ async def list_findings(conn: asyncpg.Connection, caller: Caller, args: dict) ->
             for r in await conn.fetch(
                 "select finding_id, count(*) as n from discovery_proposals "
                 "where finding_id = any($1) and status = 'proposed' and expires_at > now() "
+                "and target <> $3 "
                 "and ($2::uuid[] is null or location_id = any($2)) group by finding_id",
                 [r["id"] for r in rows],
                 None if scope.everywhere else list(scope.places),
+                proposals.OWNERS_OWN,
             )
         }
     # A website difference is the owner's to change, with the exact text (DECISIONS #8).

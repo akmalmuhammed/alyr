@@ -425,10 +425,10 @@ ERRORS: dict[str, tuple[str, str]] = {
         "A check-up was started a moment ago. Try again later.",
         "بدأ فحص قبل لحظات. حاول مرة أخرى لاحقاً.",
     ),
-    # Discovery is on but no source is connected (QA): say so, with the one next step.
+    # Discovery is on but no source is connected (QA): say so, and who sets it up (D-169).
     "no_connection": (
-        "No source is connected yet. Connect one in Setup, then check again.",
-        "لا مصدر مربوطاً بعد. اربط مصدراً من الإعداد، ثم افحص مجدداً.",
+        "No source is connected yet. ALYR sets it up with you.",
+        "لا مصدر مربوطاً بعد. تجهّزه ALYR معك.",
     ),
     "no_locations": ("Add at least one place first.", "أضف فرعاً واحداً على الأقل أولاً."),
     "too_many_locations": ("A business can have at most 50 places.", "الحد الأقصى لعدد الفروع 50."),
@@ -489,6 +489,10 @@ ERRORS: dict[str, tuple[str, str]] = {
     # Phase 2 (spec 066): proposals, facts, managers, settings.
     "proposal_closed": (
         "This change is closed. Nothing was applied.", "أُغلق هذا التعديل. لم يُطبَّق شيء."),
+    # An ask from before v0.3.29 that would change the owner's own website (DECISIONS #8).
+    "owner_step": (
+        "ALYR does not change your website, so this one is your step. Nothing was changed.",
+        "لا تغيّر ALYR موقعك، لذلك هذه خطوة تقوم بها أنت. لم يتغير شيء."),
     "proposal_decided": (
         "This change was already approved, so it cannot be declined.",
         "سبقت الموافقة على هذا التعديل، فلا يمكن رفضه."),
@@ -616,6 +620,11 @@ def _phone_value(label: str, value: str) -> str:
     return format_number(value)
 
 
+# ALYR's own records, pages and calendar: a check-up of a source staff recorded by hand reads them
+# too, and nobody looked at a public page for them, so they never carry that look's date.
+OWN_WHERE = frozenset({"business", "alyr_records", "alyr_pages", "alyr_calendar"})
+
+
 def evidence_view(item: dict, lang: str) -> dict:
     """One piece of stored evidence as the reader sees it: `{label, value, where, seen_at}`,
     all plain text."""
@@ -625,7 +634,7 @@ def evidence_view(item: dict, lang: str) -> dict:
     elif item.get("source") == "google":
         # Read live on Google's public listing: Google's terms ask for "Google Maps" beside it.
         where = f"{where} ({pick(places_words.PLACES_NOTE, lang)})"
-    elif item.get("source") == "manual":
+    elif item.get("source") == "manual" and item["where"] not in OWN_WHERE:
         # Whose look it was and which day: "Google listing (recorded by ALYR on 20 Nov 2026)".
         where = f"{where} ({pick(MANUAL_NOTE, lang).format(day=date_text(item['seen_at'], lang))})"
     label = pick(LABELS.get(item["label"], (item["label"], item["label"])), lang)
@@ -640,7 +649,8 @@ def evidence_view(item: dict, lang: str) -> dict:
         # A whole sentence when the evidence found nothing; "" otherwise.
         "sentence": sentence,
         "where": where,
-        "seen_at": item["seen_at"],
+        "seen_at": None if item.get("source") == "manual" and item["where"] in OWN_WHERE
+        else item["seen_at"],
         # A recorded observation is a day, not a moment (its `seen_at` is noon of that day): the
         # screen shows the day in `where` and never a time of day nobody looked.
         "day_only": item.get("source") == "manual",

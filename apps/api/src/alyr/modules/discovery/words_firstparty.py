@@ -136,8 +136,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
     },
     "season_due": {
         "title": (
-            "Season due: confirm the hours for it",
-            "موسم قادم: أكّد ساعات العمل فيه",
+            "Confirm your hours for the season",
+            "أكّد ساعات عملك في الموسم",
         ),
         "rule": (
             "Ramadan is 4 weeks away or its start was announced, Eid was announced, or Qatar "
