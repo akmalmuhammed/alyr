@@ -605,14 +605,13 @@ def _season_due(ctx: Context) -> list[Outcome]:
         return [Outcome(rule_id, None, NOT_MEASURED)]
     today = fp.today
     places = [loc.id for loc in ctx.locations]
-    asked = [(season, stage) for season in fp.seasons
-             if (stage := season.stage(today)) is not None
-             and not gulf.answered(season, stage, places, fp.season_sets)]
+    asked = [season for season in fp.seasons
+             if season.due(today) and not gulf.answered(season, places, fp.season_sets)]
     if asked:
         return [Outcome(rule_id, None, FAIL, tuple(
             Evidence("fp_season", f"~fp_season:{s.key}:{s.start.isoformat()}:{s.state()}",
                      "alyr_calendar")
-            for s, _ in asked
+            for s in asked
         ))]
     # ALYR never guesses a date: with no date on record for a season, it cannot tell that none is
     # close. An ask that was open is closed all the same: its own day passed, or it was answered.

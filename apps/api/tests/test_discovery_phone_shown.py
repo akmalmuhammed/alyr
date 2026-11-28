@@ -96,5 +96,15 @@ def test_no_screen_answer_carries_a_raw_number_after_a_check_up(shop):
         proposals = shop.owner.get("/api/discovery/proposals", params={"lang": lang})
         if proposals.status_code == 200:
             for p in proposals.json().get("items", proposals.json().get("proposals", [])):
-                no_raw(json.dumps({k: p.get(k) for k in ("before", "after", "title")},
+                no_raw(json.dumps({k: p.get(k) for k in ("before", "after", "title", "why", "rule",
+                                                         "edit", "history", "evidence")},
                                   ensure_ascii=False))
+                facts = shop.owner.get("/api/discovery/facts", params={
+                    "lang": lang, "location_id": p["location"]["id"]})
+                assert facts.status_code == 200, facts.text
+                said_facts = {f["key"]: f["text"] for f in facts.json()["items"]}
+                # "The sample business confirmed +974 5555 0112.": the ask's own line (P5)
+                for key in ("phone", "whatsapp"):
+                    assert said_facts[key].startswith(f"+974{NB}5555{NB}"), said_facts
+                for text in said_facts.values():
+                    no_raw(text)

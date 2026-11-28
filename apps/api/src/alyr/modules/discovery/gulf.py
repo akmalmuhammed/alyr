@@ -369,17 +369,26 @@ GULF_RULES: tuple[Rule, ...] = (
 # ── season_due: which seasons still need the owner's answer ─────────────────────────────────
 
 
-def answered(season: seasons.Season, stage: str, places: Iterable[UUID],
+def answered(season: seasons.Season, places: Iterable[UUID],
              sets: Mapping[UUID, tuple[SeasonSet, ...]]) -> bool:
-    """Every place has an answer for this season. An answer given while Ramadan's date was only
-    expected does not count once it is announced: the owner is asked again (DECISIONS 14)."""
+    """Every place has an answer for this season. Like the owner's word ("My hours are set"), it
+    stands for the season: an announcement that moves the date moves the hours with it."""
     def one(place: UUID) -> bool:
-        return any(s.season == season.key and s.year == season.year
-                   and (stage != seasons.ANNOUNCED or s.stage == seasons.ANNOUNCED)
-                   for s in sets.get(place, ()))
+        return any((s.season, s.year) == (season.key, season.year) for s in sets.get(place, ()))
 
     places = list(places)
     return bool(places) and all(one(p) for p in places)
+
+
+def season_asks(evidence) -> set[tuple[str, str, str]]:
+    """What a `season_due` finding's stored evidence asks: (season, year, expected or announced).
+    One the owner set aside asks again only for something not in here."""
+    out = set()
+    for item in evidence or []:
+        parts = str(item.get("value", "")).split(":")
+        if parts[0] == "~fp_season" and len(parts) == 4:
+            out.add((parts[1], parts[2][:4], parts[3]))
+    return out
 
 
 # ── evidence that did not come from the check-up's source ───────────────────────────────────

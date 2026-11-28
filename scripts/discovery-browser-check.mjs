@@ -114,6 +114,8 @@ const one = async (name, fn) => {
 let LANG = "en", SCHEME = "light", WIDTH = 375, AR = false, T0 = T.en;
 const open = async (view = "home", extra = "") => {
   const q = [view === "home" ? "" : `view=${view}`, extra].filter(Boolean).join("&");
+  // The classic look: Discovery opens in the redesigned one unless the device remembers this.
+  await js(`localStorage.setItem('alyr-ui-choice', JSON.stringify({ discovery: 1 }))`).catch(() => {});
   await b.go(`${BASE}/app/discovery${q ? `?${q}` : ""}`, 500);
   await until("!!document.querySelector('.dv h1')", `the Discovery screen (${view})`, 30000);
   await sleep(300);
@@ -1188,7 +1190,7 @@ async function realOwner() {
   await ready(".dv-pfacts .dv-fact", "the confirmed details");
   check((await js("[...document.querySelectorAll('.dv-setsec > h2')].map(h => h.textContent.trim()).includes(" + norm(T0.messagesTitle) + ")")), "Settings loads from the real API");
   check((await count(".dv-pfacts")) === 5 && (await count(".dv-pfacts .dv-fact")) === 25, "five places, five details each");
-  const factsLooked = await js("[...document.querySelectorAll('.dv-pfacts')][4].innerText");
+  const factsLooked = await js("[...document.querySelectorAll('.dv-pfacts')][4].textContent");
   check(factsLooked.length > 0, "the confirmed details are drawn");
   const mgr = await count(".dv-mgr");
   log(`the branch-manager picker is ${mgr > 0 ? "drawn" : "not drawn (the API's places carry no managers)"}`);

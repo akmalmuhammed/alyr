@@ -34,9 +34,12 @@ export function bidiParts(text: string): { text: string; ltr: boolean }[] {
   let at = 0;
   for (const m of plain.matchAll(LTR_RUN)) {
     const start = m.index ?? 0;
+    // «(سجّلته ALYR بتاريخ 27 نوفمبر 2026)»: the bracket closes the Arabic's, so it stays with it.
+    let run = m[0];
+    while (run.endsWith(")") && run.split(")").length > run.split("(").length) run = run.slice(0, -1);
     if (start > at) out.push({ text: plain.slice(at, start), ltr: false });
-    out.push({ text: m[0], ltr: true });
-    at = start + m[0].length;
+    out.push({ text: run, ltr: true });
+    at = start + run.length;
   }
   if (at < plain.length) out.push({ text: plain.slice(at), ltr: false });
   return out;

@@ -24,8 +24,8 @@ export type GulfCopy = {
 export const TG: Record<D2Lang, GulfCopy> = {
   en: {
     seasonTitle: "Your hours in the season",
-    seasonSub: "Say whether your hours stay the same. ALYR compares your listing with these hours while the season lasts, and with your usual hours before and after it. Nothing is changed for you.",
-    same: "Hours stay the same", change: "Hours change", changeAgain: "Change the hours", saving: "Saving",
+    seasonSub: "Write the hours down only if they change. ALYR compares your listing with them while the season lasts, and with your usual hours before and after it. Nothing is changed for you.",
+    same: "Back to the usual hours", change: "Write the season's hours", changeAgain: "Change the hours", saving: "Saving",
     seasonSave: "Confirm these hours", seasonSaved: "Confirmed.",
     lastDay: "Last day of these hours", lastDayHint: "They start on the first day announced.",
     asked: "Waiting for you", answered: "Confirmed",
@@ -44,8 +44,8 @@ export const TG: Record<D2Lang, GulfCopy> = {
   },
   ar: {
     seasonTitle: "ساعاتك في الموسم",
-    seasonSub: "حدّد إن كانت ساعاتك ستبقى كما هي. تقارن ALYR صفحتك بهذه الساعات خلال الموسم، وبساعاتك المعتادة قبله وبعده. ولا يتغير شيء نيابةً عنك.",
-    same: "الساعات تبقى كما هي", change: "الساعات تتغير", changeAgain: "غيّر الساعات", saving: "جارٍ الحفظ",
+    seasonSub: "اكتب الساعات فقط إن كانت ستتغير. تقارن ALYR صفحتك بها خلال الموسم، وبساعاتك المعتادة قبله وبعده. ولا يتغير شيء نيابةً عنك.",
+    same: "العودة إلى الساعات المعتادة", change: "اكتب ساعات الموسم", changeAgain: "غيّر الساعات", saving: "جارٍ الحفظ",
     seasonSave: "أكّد هذه الساعات", seasonSaved: "تأكّدت.",
     lastDay: "آخر يوم لهذه الساعات", lastDayHint: "تبدأ من أول يوم مُعلن.",
     asked: "بانتظارك", answered: "مؤكَّدة",

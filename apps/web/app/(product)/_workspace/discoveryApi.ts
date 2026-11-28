@@ -142,6 +142,8 @@ export type OverviewProposals = { waiting: number; approved: number; failed: num
 export type Fact = {
   location_id: string; key: FactKey; value: Record<string, unknown>; source: string;
   confirmed_by_name: string; confirmed_at: string | null; default: boolean;
+  /** A phone as people write it (the API's `format_number`); "" from an older API. */
+  text?: string;
 };
 export type Receiver = { contact_id: string; name: string; last4: string; linked: boolean; receives: boolean };
 export type Settings = { ask_cap_per_day: number; weekly_run: boolean; receivers: Receiver[]; template_ready: boolean };
@@ -535,6 +537,7 @@ export function parseFact(raw: unknown): Fact {
   return {
     location_id: str(r.location_id), key: r.key, value: rec(r.value), source: str(r.source),
     confirmed_by_name: str(r.confirmed_by_name), confirmed_at: strOrNull(r.confirmed_at), default: r.default === true,
+    text: str(r.text),
   };
 }
 

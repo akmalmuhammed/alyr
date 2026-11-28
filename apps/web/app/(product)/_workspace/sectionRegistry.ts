@@ -34,10 +34,12 @@ export type SectionDef = {
   load: ComponentType<SectionProps>;
   /** The redesigned screen of this section, drawn in `NewShell` when a visitor opts in with
    * `?ui=2` (and then remembered on their device). `defaultUi` is what a visitor who never chose
-   * gets: it is 1 (the classic look) for every section until the founder flips it. `fill` is a
+   * gets: 2 for Discovery (the founder, 29 Nov 2026), 1 (the classic look) for every other
+   * section until the founder flips it; `?ui=1` always goes back. `fill` is a
    * screen that owns the whole page below the top bar (the Inbox's panes) instead of sitting in
-   * the padded column. */
-  v2?: { load: ComponentType<SectionProps>; defaultUi: 1 | 2; fill?: boolean };
+   * the padded column. `off` is what it draws where the product is not switched on (else the
+   * shell's one line). */
+  v2?: { load: ComponentType<SectionProps>; defaultUi: 1 | 2; fill?: boolean; off?: ComponentType<SectionProps> };
 };
 
 export const SECTIONS: SectionDef[] = [
@@ -50,7 +52,7 @@ export const SECTIONS: SectionDef[] = [
   { key: "connect-ai", route: "/app/connect-ai", depth: 0, gate: "always", crumbUnder: "connections", load: dynamic(() => import("./sections/McpSection")) },
   { key: "catalog", route: "/app/catalog", depth: 0, gate: "nav", load: dynamic(() => import("./sections/CatalogSection")) },
   { key: "documents", route: "/app/documents", depth: 0, gate: "nav", load: dynamic(() => import("./sections/DocumentsSection")) },
-  { key: "discovery", route: "/app/discovery", depth: 0, gate: "nav", load: dynamic(() => import("./sections/DiscoverySection")), v2: { load: dynamic(() => import("./discovery-v2/DiscoveryV2Section")), defaultUi: 1 } },
+  { key: "discovery", route: "/app/discovery", depth: 0, gate: "nav", load: dynamic(() => import("./sections/DiscoverySection")), v2: { load: dynamic(() => import("./discovery-v2/DiscoveryV2Section")), off: dynamic(() => import("./discovery-v2/Off")), defaultUi: 2 } },
   { key: "inbox", route: "/app/inbox", depth: 0, gate: "nav", load: dynamic(() => import("./sections/InboxSection")), v2: { load: dynamic(() => import("./sections/v2/InboxV2Section")), defaultUi: 1, fill: true } },
   { key: "ledger", route: "/app/ledger", depth: 0, gate: "nav", load: dynamic(() => import("./sections/CreditSection")), v2: { load: dynamic(() => import("./sections/v2/CreditV2Section")), defaultUi: 1 } },
   { key: "orders", route: "/app/orders", depth: 0, gate: "nav", load: dynamic(() => import("./sections/OrdersSection")), v2: { load: dynamic(() => import("./sections/v2/OrdersV2Section")), defaultUi: 1 } },

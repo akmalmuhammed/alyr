@@ -2,8 +2,9 @@
 `discovery` on, each shop in its own tenant transaction, as background work (customers' jobs first,
 D-078).
 
-It removes Google's text older than 30 days (`retention.py`, for every shop), expires open asks
-past their 14 days and opens the next ones (at most three, `proposals.promote`), puts approved
+It removes Google's text older than 30 days (`retention.py`, for every shop), closes any ask that
+would change the owner's own website (the owner's step, `proposals.expire_website`), expires open
+asks past their 14 days and opens the next ones (at most three, `proposals.promote`), puts approved
 proposals that were never started or were lost back on the queue, starts a scheduled check-up when
 the shop switched that on and one is due, follows each applied change through its life
 (`apply.check_changes`: the check about 20 hours after it was applied), and asks the people who
@@ -65,7 +66,8 @@ async def sweep_shop(
         done["removed"] = sum(removed.values())
         if not await module_on(conn, KEY):
             return done
-        done["expired"] = await proposals.expire_due(conn, now)
+        done["expired"] = await proposals.expire_website(conn)
+        done["expired"] += await proposals.expire_due(conn, now)
         await proposals.promote(conn, now)  # an expired ask makes room for the next
         done["requeued"] = await apply.requeue_lost(conn, now)
         done["scheduled"] = await schedule_if_due(conn, now)

@@ -17,6 +17,7 @@
 .dv .sh-eyebrow { color: var(--text-muted); }
 .dv-link { color: var(--text); font-weight: var(--weight-semibold); text-decoration: underline; text-underline-offset: 3px; }
 .dv-block > .dv-link, .dv-review-foot .dv-link { display: inline-flex; align-items: center; min-block-size: 44px; align-self: flex-start; }
+.dv-newview { display: inline-flex; align-items: center; min-block-size: 44px; align-self: flex-start; }
 .dv-none { color: var(--text-muted); font-size: var(--ui-body-sm); font-weight: var(--weight-regular); letter-spacing: 0; }
 .dv-pill { block-size: 24px; }
 .dv-pill.quiet { color: var(--text-muted); }

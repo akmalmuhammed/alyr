@@ -19,9 +19,10 @@ import { Av, Say, day, dayTime } from "./parts";
 import { Mark } from "../shellParts";
 import { beforeAfter, emptyBefore, replyLang as replyLangOf } from "./logic";
 import { T3 } from "./copy3";
+import { T4 } from "./copy4";
 import { bidiValue, filterReceipts, type ProofView, type ChangeReceipt, type Receipt, type ReceiptFilter, type ReceiptStatus } from "./screens";
 
-export function Proof({ lang, view, tabs, foot, people, sourceKind, onUndo, busyId, initialFilter = "all" }: {
+export function Proof({ lang, view, tabs, foot, people, sourceKind, onUndo, busyId, initialFilter = "all", notice, sample = false }: {
   lang: D2Lang;
   view: ProofView;
   tabs: ReactNode;
@@ -31,6 +32,10 @@ export function Proof({ lang, view, tabs, foot, people, sourceKind, onUndo, busy
   onUndo: (r: ChangeReceipt) => void;
   busyId: string | null;
   initialFilter?: ReceiptFilter;
+  /** Whose look is shown, for a source ALYR recorded. */
+  notice?: ReactNode;
+  /** The made-up sample business: said once on the page. */
+  sample?: boolean;
 }) {
   const t = T2[lang];
   const [filter, setFilter] = useState<ReceiptFilter>(initialFilter);
@@ -39,18 +44,19 @@ export function Proof({ lang, view, tabs, foot, people, sourceKind, onUndo, busy
   const personOf = (name: string): Person => personFor(name, people);
   const deciders = view.deciders.map(personOf);
   // "Done by you" is always offered: a website change is the owner's to make (DECISIONS #8).
-  const filters = (["all", "approved", "you", "fixed", "changed", "undone", "expired", "declined"] as const)
+  const filters = (["all", "approved", "you", "fixed", "changed", "step", "undone", "expired", "declined"] as const)
     .filter((k) => k === "all" || k === "approved" || k === "you" || view.counts[k] > 0)
     .map((key) => ({ key, label: t.proofFilters[key], count: view.counts[key] }));
 
   return (
     <ScreenFrame lang={lang} foot={foot}>
       {tabs}
+      {notice}
       <section className="d2-brief">
         {view.receipts.length && view.since ? (
           <>
             <h1 className="d2-display"><Say lang={lang}>{t.proofTitle(view.receipts.length, day(view.since, lang))}</Say></h1>
-            <p className="d2-sub">{t.proofSub}</p>
+            <p className="d2-sub">{t.proofSub}{sample ? ` ${T4[lang].sampleLine}` : ""}</p>
             <p className="d2-figline">
               {view.matches ? <StatePill tone="ok"><Say lang={lang}>{t.sumMatch(view.matches)}</Say></StatePill> : null}
               {view.counts.undone ? <StatePill tone="plain"><Say lang={lang}>{t.sumUndone(view.counts.undone)}</Say></StatePill> : null}
@@ -66,7 +72,7 @@ export function Proof({ lang, view, tabs, foot, people, sourceKind, onUndo, busy
         ) : (
           <>
             <h1 className="d2-display">{t.proofNone}</h1>
-            <p className="d2-sub">{t.proofNoneBody}</p>
+            <p className="d2-sub">{t.proofNoneBody}{sample ? ` ${T4[lang].sampleLine}` : ""}</p>
           </>
         )}
       </section>
@@ -93,7 +99,7 @@ export function Proof({ lang, view, tabs, foot, people, sourceKind, onUndo, busy
 }
 
 const TONE: Record<ReceiptStatus, PillTone> = {
-  matches: "ok", youMatches: "ok", fixed: "ok", sent: "nm", youPending: "nm", approved: "nm", notMatching: "warn", failed: "warn", undone: "plain", expired: "plain", declined: "plain", changed: "plain",
+  matches: "ok", youMatches: "ok", fixed: "ok", sent: "nm", youPending: "nm", approved: "nm", notMatching: "warn", failed: "warn", undone: "plain", expired: "plain", declined: "plain", changed: "plain", step: "plain",
 };
 
 type Node = "ask" | "alyr" | "ok" | "no" | "eye" | "wait" | "you" | { person: Person };
@@ -110,17 +116,18 @@ function ReceiptCard({ r, lang, sourceKind, personOf, onUndo, busy }: {
   const t = T2[lang];
   const t1 = T[lang];
   if (r.kind === "you") {
-    const steps: Step[] = [
+    const season = r.f.rule_id === "season_due";
+    const steps: Step[] = season ? [{ node: "you", title: t.doneYou, text: T4[lang].seasonReceipt }] : [
       { node: "you", title: t.doneYou, text: t.doneYouStep },
-      r.f.status === "verified" ? { node: "ok", title: t.nextSaw, text: day(r.when, lang) } : { node: "wait", open: true, title: t.nextWait, text: "" },
+      r.f.status === "verified" ? { node: "ok", title: t.nextSaw, text: day(r.when, lang) } : { node: "wait", open: true, title: sourceKind === "manual" ? T4[lang].nextLook : t.nextWait, text: "" },
     ];
     return (
       <article className="d2s-rc" data-kind="you">
         <div className="d2s-rc-d"><b><Say lang={lang}>{day(r.when, lang)}</Say></b><Say lang={lang}>{r.f.location?.name ?? ""}</Say></div>
         <div className="d2s-rc-main"><h3><Say lang={lang}>{r.f.title}</Say></h3><Trail steps={steps} lang={lang} /></div>
         <div className="d2s-rc-st">
-          <StatePill tone={TONE[r.status]}>{r.status === "youMatches" ? t.stMatches : t.stPending}</StatePill>
-          <small>{t.noUndoOutside}</small>
+          <StatePill tone={season ? "plain" : TONE[r.status]}>{season ? T4[lang].seasonState : r.status === "youMatches" ? t.stMatches : sourceKind === "manual" ? T4[lang].nextLook : t.stPending}</StatePill>
+          {season ? null : <small>{t.noUndoOutside}</small>}
         </div>
       </article>
     );
@@ -144,6 +151,9 @@ function ReceiptCard({ r, lang, sourceKind, personOf, onUndo, busy }: {
   } else if (r.kind === "fixed") {
     steps.push({ node: "ok", title: t.fixedStep(closed), text: "" });
     steps.push({ node: "no", title: t.nothingApplied, text: t.fixedBody });
+  } else if (r.kind === "step") {
+    steps.push({ node: "you", title: T4[lang].stepClosed(closed), text: T4[lang].stepClosedBody });
+    steps.push({ node: "no", title: t.nothingApplied, text: "" });
   } else if (r.kind === "changed") {
     steps.push({ node: "you", title: t.changedStep(closed), text: t.changedBody });
   } else if (r.kind === "declined" && p.status === "expired") {
@@ -176,8 +186,8 @@ function ReceiptCard({ r, lang, sourceKind, personOf, onUndo, busy }: {
       }
     }
   }
-  const word = { matches: t.stMatches, sent: t.stSent, notMatching: t.stNotMatching, approved: t.stApproved, failed: t.stFailed, undone: t.stUndone, expired: t.stExpired, declined: t.stDeclined, fixed: t.stFixed, changed: t.stChanged, youMatches: t.stMatches, youPending: t.stPending }[r.status];
-  const sub = r.status === "expired" || r.status === "declined" || r.status === "fixed" ? t.nothingChanged : r.status === "undone" ? t.sinceDay(day(p.undone?.at, lang)) : "";
+  const word = { matches: t.stMatches, sent: t.stSent, notMatching: t.stNotMatching, approved: t.stApproved, failed: t.stFailed, undone: t.stUndone, expired: t.stExpired, declined: t.stDeclined, fixed: t.stFixed, changed: t.stChanged, step: T4[lang].stStep, youMatches: t.stMatches, youPending: t.stPending }[r.status];
+  const sub = r.status === "expired" || r.status === "declined" || r.status === "fixed" || r.status === "step" ? t.nothingChanged : r.status === "undone" ? t.sinceDay(day(p.undone?.at, lang)) : "";
   return (
     <article className="d2s-rc" data-kind={r.kind}>
       <div className="d2s-rc-d"><b><Say lang={lang}>{day(r.when, lang)}</Say></b><Say lang={lang}>{t.where[where]}</Say></div>

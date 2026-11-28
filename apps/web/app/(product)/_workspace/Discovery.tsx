@@ -24,6 +24,7 @@ import { discovery, type Connection } from "./discoveryApi";
 import { T, type Lang } from "./discoveryCopy";
 import { formatDay, isRecorded, isSample, readView, viewHref, viewsFor } from "./discoveryLogic";
 import { RecordedContext, useLoad } from "./discoveryUi";
+import { T4 } from "./discovery-v2/copy4";
 import "./discovery.css";
 
 export function Discovery({ lang, canManage }: { lang: Lang; canManage: boolean }) {
@@ -58,6 +59,7 @@ export function Discovery({ lang, canManage }: { lang: Lang; canManage: boolean 
       <header className="sh-head dv-head">
         <span className="sh-eyebrow">{t.title}</span>
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
+        <Link className="dv-link dv-newview" href="/app/discovery?ui=2">{T4[lang].newView}</Link>
         {view === "home" && <p>{t.sub}</p>}
       </header>
 

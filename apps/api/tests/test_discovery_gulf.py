@@ -157,11 +157,12 @@ def test_an_open_ask_is_closed_when_its_day_has_passed_though_other_dates_are_mi
     assert due(after, (NATIONAL,), previous="gone").state == NM
 
 
-def test_an_answer_closes_the_ask_and_ramadan_is_asked_again_when_it_is_announced():
+def test_an_answer_closes_the_ask_and_stands_for_the_season():
     early = ramadan_set(stage="expected")
     assert due(date(2027, 1, 20), (EXPECTED_RAMADAN,)).state == FAIL
     assert due(date(2027, 1, 20), (EXPECTED_RAMADAN,), (early,), "open").state == PASS
-    assert due(date(2027, 2, 7), (RAMADAN,), (early,)).state == FAIL
+    assert due(date(2027, 2, 7), (RAMADAN,)).state == FAIL  # asked again when it is announced
+    assert due(date(2027, 2, 7), (RAMADAN,), (early,), "open").state == PASS  # unless answered
     assert due(date(2027, 2, 7), (RAMADAN,), (ramadan_set(),), "open").state == PASS
     same = ramadan_set(hours=None)  # "the hours stay the same" is an answer too
     assert due(date(2027, 2, 7), (RAMADAN,), (same,), "open").state == PASS

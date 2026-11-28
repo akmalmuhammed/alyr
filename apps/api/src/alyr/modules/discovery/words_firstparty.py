@@ -45,9 +45,9 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "التالي هذا البند.",
         ),
         "what_is_needed": (
-            "The owner confirms the real opening hours for each day. ALYR never sets hours "
+            "Confirm your real opening hours for each day. ALYR never sets hours "
             "on the strength of orders or bookings alone.",
-            "يؤكد المالك ساعات العمل الفعلية لكل يوم. لا تأخذ ALYR الساعات من الطلبات أو "
+            "أكّد ساعات عملك الفعلية لكل يوم. لا تأخذ ALYR الساعات من الطلبات أو "
             "الحجوزات وحدها.",
         ),
     },
@@ -63,9 +63,9 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "بالمنشأة على ALYR",
         ),
         "why": (
-            "A customer who finds the business has to call or search again to book or order, "
+            "A customer who finds you has to call or search again to book or order, "
             "instead of tapping once.",
-            "العميل الذي يجد المنشأة يضطر إلى الاتصال أو البحث مجدداً ليحجز أو يطلب، بدلاً من "
+            "العميل الذي يجدك يضطر إلى الاتصال أو البحث مجدداً ليحجز أو يطلب، بدلاً من "
             "نقرة واحدة.",
         ),
         "what_happens": (
@@ -74,8 +74,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "لا يتغير شيء من تلقاء نفسه. حين تُضاف الروابط يُغلق الفحص التالي هذا البند.",
         ),
         "what_is_needed": (
-            "The owner, or the person who looks after the website, adds the links shown here.",
-            "يضيف المالك، أو من يتولى الموقع الإلكتروني، الروابط المذكورة هنا.",
+            "Add the links shown here to your pages, or ask whoever looks after your website.",
+            "أضف الروابط المذكورة هنا إلى صفحاتك، أو اطلب ذلك ممن يتولى موقعك.",
         ),
     },
     "whatsapp_number_mismatch": {
@@ -90,9 +90,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "المؤكد للمنشأة",
         ),
         "why": (
-            "Customers who tap it write to another number, and their messages never reach the "
-            "business.",
-            "العملاء الذين ينقرون عليه يراسلون رقماً آخر، ولا تصل رسائلهم إلى المنشأة.",
+            "Customers who tap it write to another number, and their messages never reach you.",
+            "العملاء الذين ينقرون عليه يراسلون رقماً آخر، ولا تصل رسائلهم إليك.",
         ),
         "what_happens": (
             "Nothing changes by itself. Once every link points to the confirmed number, the "
@@ -101,10 +100,9 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "التالي هذا البند.",
         ),
         "what_is_needed": (
-            "The owner corrects the link on the listing or the website, or confirms a different "
-            "number in ALYR.",
-            "يصحح المالك الرابط على صفحة Google أو في الموقع الإلكتروني، أو يؤكد رقماً آخر في "
+            "Correct the link on your listing or website, or confirm a different number in "
             "ALYR.",
+            "صحّح الرابط على صفحة Google أو في موقعك، أو أكّد رقماً آخر في ALYR.",
         ),
     },
     "bilingual_name_rule": {
@@ -131,14 +129,14 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "اسماً واحداً يُغلق الفحص التالي هذا البند.",
         ),
         "what_is_needed": (
-            "The owner chooses the one name the listing uses and changes it on Google.",
-            "يختار المالك اسماً واحداً للصفحة ويغيّره على Google.",
+            "Choose the one name the listing uses and change it on Google.",
+            "اختر اسماً واحداً للصفحة وغيّره على Google.",
         ),
     },
     "season_due": {
         "title": (
-            "Season due: confirm the hours for it",
-            "موسم قادم: أكّد ساعات العمل فيه",
+            "Confirm your hours for the season",
+            "أكّد ساعات عملك في الموسم",
         ),
         "rule": (
             "Ramadan is 4 weeks away or its start was announced, Eid was announced, or Qatar "
@@ -154,15 +152,17 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "what_happens": (
             "Nothing changes by itself. ALYR does not guess dates: they come from a calendar ALYR "
-            "staff keep and correct when the official date is announced. This item closes once "
-            "the day arrives.",
+            "staff keep and correct when the official date is announced. This item closes when "
+            "you say your hours are set, or once the day arrives.",
             "لا يتغير شيء من تلقاء نفسه. لا تخمّن ALYR التواريخ: تأتي من تقويم يحتفظ به فريق "
-            "ALYR ويصححه حين يُعلن التاريخ الرسمي. يُغلق هذا البند حين يحل اليوم.",
+            "ALYR ويصححه حين يُعلن التاريخ الرسمي. يُغلق هذا البند حين تؤكد أن ساعاتك مضبوطة، "
+            "أو حين يحل اليوم.",
         ),
         "what_is_needed": (
-            "The owner says whether the hours stay the same, and if not, the hours for those "
-            "days.",
-            "يحدد المالك إن كانت الساعات ستبقى كما هي، وإن لم تكن، فالساعات لتلك الأيام.",
+            "Decide whether your hours stay the same on those days, and set them where customers "
+            "look. Then say your hours are set.",
+            "قرّر إن كانت ساعاتك ستبقى كما هي في تلك الأيام، واضبطها حيث يبحث العملاء، ثم أكّد "
+            "أن ساعاتك مضبوطة.",
         ),
     },
 }
@@ -177,7 +177,7 @@ LABELS: dict[str, tuple[str, str]] = {
         "Orders and bookings outside the website's hours",
         "طلبات وحجوزات خارج ساعات الموقع الإلكتروني",
     ),
-    "fp_confirmed_hours": ("Hours the owner confirmed", "الساعات التي أكدها المالك"),
+    "fp_confirmed_hours": ("Hours you confirmed", "الساعات التي أكّدتها"),
     "fp_booking_link": ("Link to the booking page", "رابط صفحة الحجز"),
     "fp_order_link": ("Link to the order page", "رابط صفحة الطلب"),
     "fp_expected_booking": ("The business's booking page", "صفحة الحجز الخاصة بالمنشأة"),
@@ -186,7 +186,7 @@ LABELS: dict[str, tuple[str, str]] = {
         "The business's confirmed WhatsApp number", "رقم واتساب المؤكد للمنشأة"),
     "fp_name_en": ("The business's name in English", "اسم المنشأة بالإنجليزية"),
     "fp_name_ar": ("The business's name in Arabic", "اسم المنشأة بالعربية"),
-    "fp_season": ("Season due", "موسم قادم"),
+    "fp_season": ("Season", "الموسم"),
 }
 WHERE: dict[str, tuple[str, str]] = {
     "alyr_records": ("Orders and bookings in ALYR", "الطلبات والحجوزات في ALYR"),

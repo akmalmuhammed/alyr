@@ -1,9 +1,11 @@
 "use client";
 
-// Set up, the Gulf forms (plan item 1.5): the hours of a season ALYR is asking about, and the hours
-// shown on each delivery app, typed by the owner with the day they looked. Owner and admin only; a
-// business with no season to answer and no delivery-app check sees nothing. Every save is an outlined
-// button: the screen's one Volt button stays its own. Nothing here changes anything outside ALYR.
+// The Gulf forms (plan item 1.5). `SeasonHours` is the hours of the season on This week's season card
+// (its `hours` slot): "My hours are set" stays the card's one way to answer, and writing the hours down
+// for every place answers it too, as the same finding. `GulfHours` is on Set up: the season hours kept
+// so far, and the hours shown on each delivery app, typed by the owner with the day they looked. Owner
+// and admin only. Every save is an outlined button: the screen's one Volt button stays its own. Nothing
+// here changes anything outside ALYR.
 
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { DAYS } from "../discoveryApi";
@@ -111,7 +113,7 @@ function SeasonRow({ lang, season, place, showPlace, onSaved }: { lang: D2Lang; 
     <li className="d2s-gm-row">
       <div className="d2s-gm-head">
         <span className="d2g-place">{showPlace ? <bdi>{nameOf(place, lang)}</bdi> : season.name}</span>
-        <StatePill tone={answer ? "ok" : "warn"}>{answer ? t.answered : t.asked}</StatePill>
+        {answer ? <StatePill tone="ok">{t.answered}</StatePill> : season.asked ? <StatePill tone="warn">{t.asked}</StatePill> : null}
       </div>
       {answer ? <p className="d2g-hours">{answer.hoursText}</p> : null}
       {open ? (
@@ -120,7 +122,7 @@ function SeasonRow({ lang, season, place, showPlace, onSaved }: { lang: D2Lang; 
         </WeekForm>
       ) : season.open ? (
         <div className="d2g-answer">
-          <button className="d2-btn d2-btn-line" type="button" disabled={busy} onClick={() => void keepSame()}>{busy ? t.saving : t.same}</button>
+          {answer && !answer.same ? <button className="d2-btn d2-btn-line" type="button" disabled={busy} onClick={() => void keepSame()}>{busy ? t.saving : t.same}</button> : null}
           <button className="d2-btn d2-btn-line" type="button" disabled={busy} onClick={() => { setNote(""); setOpen(true); }}>{answer && !answer.same ? t.changeAgain : t.change}</button>
         </div>
       ) : null}
@@ -209,6 +211,28 @@ export function GulfCards({ lang, apps, seasons, onApps, onSeasons }: { lang: D2
           </ul>
         </section>
       ) : null}
+    </>
+  );
+}
+
+/** The season card's `hours` slot: the hours of the season being asked about, written down per place. */
+export function SeasonHours({ lang, onAnswered }: { lang: D2Lang; onAnswered: () => void }) {
+  const [data, setData] = useState<Seasons | null>(null);
+  useEffect(() => {
+    let alive = true;
+    gulf.seasons(lang).then((v) => { if (alive) setData(v); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [lang]);
+  const asked = data?.seasons.filter((s) => s.asked) ?? [];
+  if (!data || !asked.length) return null;
+  const saved = (next: Seasons) => { setData(next); if (!next.seasons.some((s) => s.asked)) onAnswered(); };
+  return (
+    <>
+      {asked.map((s) => (
+        <ul key={`${s.season}-${s.year}`} className="d2s-gm-list" aria-label={s.text}>
+          {data.places.map((p) => <SeasonRow key={p.id} lang={lang} season={s} place={p} showPlace={data.places.length > 1} onSaved={saved} />)}
+        </ul>
+      ))}
     </>
   );
 }

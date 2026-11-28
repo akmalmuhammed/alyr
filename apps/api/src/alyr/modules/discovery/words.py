@@ -43,8 +43,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "لا يتغير شيء من تلقاء نفسه. حين تُنشأ الصفحة يجدها الفحص التالي ويُغلق هذا البند.",
         ),
         "what_is_needed": (
-            "The owner creates the listing and verifies it with Google.",
-            "ينشئ المالك الصفحة ويوثّقها لدى Google.",
+            "Create the listing and verify it with Google.",
+            "أنشئ الصفحة ووثّقها لدى Google.",
         ),
     },
     "listing_unclaimed": {
@@ -57,9 +57,9 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "للفرع صفحة على Google لكن المنشأة لم تطالب بملكيتها",
         ),
         "why": (
-            "Until it is claimed, the business cannot correct its hours, number or photos, "
+            "Until you claim it, you cannot correct its hours, number or photos, "
             "and anyone can suggest changes to it.",
-            "ما دامت الصفحة غير مُوثّقة، لا تستطيع المنشأة تصحيح ساعاتها أو رقمها أو صورها، "
+            "ما دامت الصفحة غير مُوثّقة، لا تستطيع تصحيح ساعاتها أو رقمها أو صورها، "
             "ويستطيع أي شخص اقتراح تعديلات عليها.",
         ),
         "what_happens": (
@@ -68,8 +68,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "لا يتغير شيء من تلقاء نفسه. حين تُوثَّق الصفحة يؤكد ذلك الفحص التالي ويُغلق هذا البند.",
         ),
         "what_is_needed": (
-            "The owner claims the listing and finishes Google's verification.",
-            "يطالب المالك بملكية الصفحة ويُكمل التوثيق لدى Google.",
+            "Claim the listing and finish Google's verification.",
+            "طالب بملكية الصفحة وأكمل التوثيق لدى Google.",
         ),
     },
     "hours_missing": {
@@ -87,8 +87,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "وسيتحقق الفحص التالي.",
         ),
         "what_is_needed": (
-            "The opening hours for each day, from the owner.",
-            "ساعات العمل لكل يوم، من المالك.",
+            "Your opening hours for each day.",
+            "ساعات عملك لكل يوم.",
         ),
     },
     "hours_conflict": {
@@ -110,7 +110,7 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "لا يتغير شيء من تلقاء نفسه. حين يعرض الاثنان الساعات نفسها يُغلق "
             "الفحص التالي هذا البند.",
         ),
-        "what_is_needed": ("The owner says which hours are right.", "يحدد المالك الساعات الصحيحة."),
+        "what_is_needed": ("Say which hours are right.", "حدّد الساعات الصحيحة."),
     },
     "phone_conflict": {
         "title": (
@@ -130,7 +130,7 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "check-up closes this item.",
             "لا يتغير شيء من تلقاء نفسه. حين يعرض الاثنان الرقم نفسه يُغلق الفحص التالي هذا البند.",
         ),
-        "what_is_needed": ("The owner says which number is right.", "يحدد المالك الرقم الصحيح."),
+        "what_is_needed": ("Say which number is right.", "حدّد الرقم الصحيح."),
     },
     "name_conflict": {
         "title": (
@@ -154,8 +154,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "الفحص التالي هذا البند.",
         ),
         "what_is_needed": (
-            "The owner chooses one spelling for every branch, and each branch uses it.",
-            "يختار المالك صيغة واحدة للاسم في كل الفروع، ويلتزم بها كل فرع.",
+            "Choose one spelling for every branch, and use it at each one.",
+            "اختر صيغة واحدة للاسم في كل الفروع، والتزم بها في كل فرع.",
         ),
     },
     "category_missing": {
@@ -172,8 +172,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "لا يتغير شيء من تلقاء نفسه. علّمه منجزاً بعد تحديد التصنيف، وسيتحقق الفحص التالي.",
         ),
         "what_is_needed": (
-            "The category that describes the main service, from the owner.",
-            "التصنيف الذي يصف الخدمة الرئيسية، من المالك.",
+            "The category that describes your main service.",
+            "التصنيف الذي يصف خدمتك الرئيسية.",
         ),
     },
     "photos_few": {
@@ -190,8 +190,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "لا يتغير شيء من تلقاء نفسه. حين تبلغ الصور 5 أو أكثر يُغلق الفحص التالي هذا البند.",
         ),
         "what_is_needed": (
-            "Photos of the place, taken by the owner or the team.",
-            "صور للمكان، يلتقطها المالك أو الفريق.",
+            "Photos of the place, taken by you or your team.",
+            "صور للمكان، تلتقطها أنت أو فريقك.",
         ),
     },
     "website_location_missing": {
@@ -215,8 +215,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "الفحص التالي هذا البند.",
         ),
         "what_is_needed": (
-            "The person who looks after the website adds a page for this place.",
-            "يضيف من يتولى الموقع الإلكتروني صفحة لهذا الفرع.",
+            "Add a page for this place to your website, or ask whoever looks after it.",
+            "أضف صفحة لهذا الفرع إلى موقعك، أو اطلب ذلك ممن يتولاه.",
         ),
     },
     "whatsapp_link_missing": {
@@ -231,15 +231,15 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "العميل الذي يريد مراسلتكم على واتساب لا يجد طريقاً مباشراً، أو يراسل رقماً ليس رقمكم.",
         ),
         "what_happens": (
-            "Nothing changes by itself. Once the link points to the business's "
+            "Nothing changes by itself. Once the link points to your "
             "number, the next check-up closes this item.",
-            "لا يتغير شيء من تلقاء نفسه. حين يشير الرابط إلى رقم المنشأة يُغلق "
+            "لا يتغير شيء من تلقاء نفسه. حين يشير الرابط إلى رقمك يُغلق "
             "الفحص التالي هذا البند.",
         ),
         "what_is_needed": (
-            "The person who looks after the website adds the link for the "
-            "business's WhatsApp number.",
-            "يضيف من يتولى الموقع الإلكتروني رابط واتساب لرقم المنشأة.",
+            "Add the link for your WhatsApp number to your website, or ask whoever looks "
+            "after it.",
+            "أضف رابط واتساب لرقمك إلى موقعك، أو اطلب ذلك ممن يتولاه.",
         ),
     },
     "review_unanswered": {
@@ -263,8 +263,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "لا يُرسل شيء نيابةً عنك. علّمه منجزاً بعد كتابة الردود، وسيعدّ الفحص التالي من جديد.",
         ),
         "what_is_needed": (
-            "The owner or a manager writes replies on Google, starting with the lowest reviews.",
-            "يكتب المالك أو المدير ردوداً على Google، بدءاً بأقل المراجعات تقييماً.",
+            "Write your replies on Google, starting with the lowest reviews.",
+            "اكتب ردودك على Google، بدءاً بأقل المراجعات تقييماً.",
         ),
     },
     "rating_low": {
@@ -283,8 +283,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "لا يتغير شيء من تلقاء نفسه. يتحرك التقييم بوصول مراجعات جديدة، وكل فحص يقيسه من جديد.",
         ),
         "what_is_needed": (
-            "The owner goes through the low reviews and decides what to change at the branch.",
-            "يقرأ المالك المراجعات المنخفضة ويقرر ما يتغير في الفرع.",
+            "Go through the low reviews and decide what to change at the branch.",
+            "اقرأ المراجعات المنخفضة وقرّر ما يتغير في الفرع.",
         ),
     },
 }
@@ -425,10 +425,10 @@ ERRORS: dict[str, tuple[str, str]] = {
         "A check-up was started a moment ago. Try again later.",
         "بدأ فحص قبل لحظات. حاول مرة أخرى لاحقاً.",
     ),
-    # Discovery is on but no source is connected (QA): say so, with the one next step.
+    # Discovery is on but no source is connected (QA): say so, and who sets it up (D-169).
     "no_connection": (
-        "No source is connected yet. Connect one in Setup, then check again.",
-        "لا مصدر مربوطاً بعد. اربط مصدراً من الإعداد، ثم افحص مجدداً.",
+        "No source is connected yet. ALYR sets it up with you.",
+        "لا مصدر مربوطاً بعد. تجهّزه ALYR معك.",
     ),
     "no_locations": ("Add at least one place first.", "أضف فرعاً واحداً على الأقل أولاً."),
     "too_many_locations": ("A business can have at most 50 places.", "الحد الأقصى لعدد الفروع 50."),
@@ -489,6 +489,10 @@ ERRORS: dict[str, tuple[str, str]] = {
     # Phase 2 (spec 066): proposals, facts, managers, settings.
     "proposal_closed": (
         "This change is closed. Nothing was applied.", "أُغلق هذا التعديل. لم يُطبَّق شيء."),
+    # An ask from before v0.3.29 that would change the owner's own website (DECISIONS #8).
+    "owner_step": (
+        "ALYR does not change your website, so this one is your step. Nothing was changed.",
+        "لا تغيّر ALYR موقعك، لذلك هذه خطوة تقوم بها أنت. لم يتغير شيء."),
     "proposal_decided": (
         "This change was already approved, so it cannot be declined.",
         "سبقت الموافقة على هذا التعديل، فلا يمكن رفضه."),
@@ -616,16 +620,30 @@ def _phone_value(label: str, value: str) -> str:
     return format_number(value)
 
 
+def _alyrs(where: str) -> bool:
+    """ALYR's own records, pages and calendar, which a check-up of any source reads: they are never
+    sample data and never a look at a public page."""
+    from alyr.modules.discovery import words_firstparty
+
+    return where in words_firstparty.WHERE
+
+
+def _own(where: str) -> bool:
+    """`_alyrs`, and the details a business typed in ALYR (the sample's are the sample's): for a
+    source staff recorded by hand they never carry that look's date."""
+    return where == "business" or _alyrs(where)
+
+
 def evidence_view(item: dict, lang: str) -> dict:
     """One piece of stored evidence as the reader sees it: `{label, value, where, seen_at}`,
     all plain text."""
     where = pick(WHERE.get(item["where"], (item["where"], item["where"])), lang)
-    if item.get("source") == "sample":
+    if item.get("source") == "sample" and not _alyrs(item["where"]):
         where = f"{where} ({pick(SAMPLE_NOTE, lang)})"
     elif item.get("source") == "google":
         # Read live on Google's public listing: Google's terms ask for "Google Maps" beside it.
         where = f"{where} ({pick(places_words.PLACES_NOTE, lang)})"
-    elif item.get("source") == "manual":
+    elif item.get("source") == "manual" and not _own(item["where"]):
         # Whose look it was and which day: "Google listing (recorded by ALYR on 20 Nov 2026)".
         where = f"{where} ({pick(MANUAL_NOTE, lang).format(day=date_text(item['seen_at'], lang))})"
     label = pick(LABELS.get(item["label"], (item["label"], item["label"])), lang)
@@ -640,7 +658,8 @@ def evidence_view(item: dict, lang: str) -> dict:
         # A whole sentence when the evidence found nothing; "" otherwise.
         "sentence": sentence,
         "where": where,
-        "seen_at": item["seen_at"],
+        "seen_at": None if item.get("source") == "manual" and _own(item["where"])
+        else item["seen_at"],
         # A recorded observation is a day, not a moment (its `seen_at` is noon of that day): the
         # screen shows the day in `where` and never a time of day nobody looked.
         "day_only": item.get("source") in ("manual", "owner"),

@@ -37,9 +37,18 @@ def _iso(moment: datetime | None) -> str | None:
 
 async def next_check_at(conn: asyncpg.Connection, now: datetime | None = None) -> datetime | None:
     """When the weekly check-up starts next: a week after the last finished one, at or after
-    06:00 on the shop's clock. None when the weekly check-up is off, or none has run yet."""
+    06:00 on the shop's clock. None when the weekly check-up is off, none has run yet,
+    or no check-up can start by itself."""
     now = now or datetime.now(UTC)
     if not await conn.fetchval("select weekly_run from discovery_settings"):
+        return None
+    # A check-up that will not start is never promised: nothing is connected, or ALYR records this
+    # business by hand and runs its check-ups itself (D-169).
+    kind = await conn.fetchval(
+        "select kind from discovery_connections where status = 'on' "
+        "order by created_at desc limit 1"
+    )
+    if kind is None or kind == "manual":
         return None
     last = await conn.fetchval("select max(finished_at) from discovery_runs where status = 'done'")
     if last is None:
@@ -54,7 +63,9 @@ async def next_check_at(conn: asyncpg.Connection, now: datetime | None = None) -
 
 async def previous_checks(conn: asyncpg.Connection) -> dict | None:
     """"Up from 8 on Thu 5 Nov": the checks matched on the check-up before the last one, and when
-    it finished, counted the same way as the packs' "N of M" (`packs.tally`). None before two."""
+    it finished, counted the same way as the packs' "N of M" (`packs.tally`). None before two, and
+    None when the two check-ups did not measure the same checks (a check added, or one that could
+    be told in only one of them): 34 of 47 then 47 of 56 is not a rise of 13."""
     from alyr.modules.discovery import engine, packs  # engine imports proposals, which is here
 
     runs = await conn.fetch(
@@ -63,11 +74,16 @@ async def previous_checks(conn: asyncpg.Connection) -> dict | None:
     )
     if len(runs) < 2:
         return None
-    entries = [
-        e for e in (runs[1]["checks"] or [])
-        if isinstance(e, dict) and e.get("rule") in engine.RULE_BY_ID
+    last, entries = (
+        [e for e in (run["checks"] or [])
+         if isinstance(e, dict) and e.get("rule") in engine.RULE_BY_ID]
+        for run in runs
+    )
+    measured = [
+        {(e["rule"], e.get("location")) for e in one if e.get("state") in ("pass", "fail")}
+        for one in (last, entries)
     ]
-    if not entries:
+    if not entries or measured[0] != measured[1]:
         return None
     tally = packs.tally(entries)
     return {"matched": tally["matched"], "measured": tally["measured"],

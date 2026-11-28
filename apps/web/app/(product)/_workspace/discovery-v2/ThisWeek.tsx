@@ -10,9 +10,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Finding, Proposal } from "../discoveryApi";
 import type { AskView, ReceiptRow, ThisWeekView } from "./adapter";
 import { T, type D2Lang } from "./copy";
+import { T4 } from "./copy4";
 import { afterFromDraft, dayKeyAt, draftFor, joinNames, keepPolling, stageOf, askAgainAfter, whereOf, type Draft } from "./logic";
 import { PageBrief } from "./PageBrief";
 import { AskTicket, type Busy } from "./AskTicket";
+import { SeasonHours } from "./GulfHours";
+import { SeasonTicket } from "./SeasonTicket";
 import { WaitingFan } from "./WaitingFan";
 import { ReceiptsList } from "./ReceiptsList";
 import { OnlyYouList } from "./OnlyYou";
@@ -32,7 +35,8 @@ export type ThisWeekActions = {
   undo: (p: Proposal) => Promise<Proposal>;
   /** Read one proposal again (after Approve, until it is sent). */
   read: (p: Proposal) => Promise<Proposal>;
-  skip: (f: Finding) => Promise<void>;
+  /** Absent for staff: only the owner or an admin sets a thing aside or marks it done. */
+  skip?: (f: Finding) => Promise<void>;
   /** "I changed it": the owner made a change only they can make (a website step). */
   markDone?: (f: Finding) => Promise<void>;
   /** Read the page again after a decision, so every count (headline, tab, bar) is the API's. */
@@ -42,7 +46,7 @@ export type ThisWeekActions = {
   changeAfter?: (p: Proposal, after: Record<string, unknown>) => Promise<Proposal>;
   /** The workspace's own search palette; absent in the preview, which opens its own menu. */
   onSearch?: () => void;
-  hrefs: { checks: string; changes: string; reports: string; settings: string; classic: string; setup?: string };
+  hrefs: { checks: string; changes: string; reports: string; settings: string; classic: string };
   sayError: (error: unknown) => string;
   /** How long to wait between reads after Approve (ms). */
   pollMs?: number;
@@ -50,21 +54,24 @@ export type ThisWeekActions = {
 
 type ToastState = ToastData & { undoId: string | null };
 
-export function ThisWeek({ lang, view, actions, now, initial, tabs, onCount, own = null }: {
+export function ThisWeek({ lang, view, actions, now, initial, tabs, onCount, own = null, notice }: {
   lang: D2Lang;
   view: ThisWeekView;
   actions: ThisWeekActions;
   now: number;
   /** Discovery v2's tabs (U2), drawn above the brief. */
   tabs?: ReactNode;
+  /** Whose look is shown, a check-up that is going, or one that did not finish. */
+  notice?: ReactNode;
   /** For previews and tests: proposals as they are after a decision in this visit. */
-  initial?: { overrides?: Record<string, Proposal>; fan?: boolean; sheet?: boolean };
+  initial?: { overrides?: Record<string, Proposal>; fan?: boolean; sheet?: boolean; edit?: boolean };
   /** The open asks left, each time it changes: the tab's count is this page's count. */
   onCount?: (count: number) => void;
   /** ALYR's own records (`GET /first-party`): drawn in an hours ask's ticket, else as a section. */
   own?: OwnRecordsView | null;
 }) {
   const t = T[lang];
+  const recorded = view.sourceKind === "manual";
   const [overrides, setOverrides] = useState<Record<string, Proposal>>(initial?.overrides ?? {});
   const [decided, setDecided] = useState<Set<string>>(() => new Set(Object.keys(initial?.overrides ?? {})));
   const [snoozed, setSnoozed] = useState<Record<string, number>>({});
@@ -72,7 +79,7 @@ export function ThisWeek({ lang, view, actions, now, initial, tabs, onCount, own
   const [fan, setFan] = useState(!!initial?.fan);
   const [sheet, setSheet] = useState<AskView | null>(initial?.sheet ? view.asks[0] ?? null : null);
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(() => (initial?.edit && actions.changeAfter && view.asks[0] ? draftFor(view.asks[0].p) : null));
   const [error, setError] = useState("");
   const [cmdk, setCmdk] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -95,6 +102,9 @@ export function ThisWeek({ lang, view, actions, now, initial, tabs, onCount, own
   const currentP = current ? overrides[current.p.id] ?? current.p : null;
   const rest = asks.slice(1).filter((a) => !decided.has(a.p.id));
   const owner = view.owner.filter((f) => !decided.has(f.id));
+  // With no change in front, the first owner's ask is the ask card; the fan holds the rest.
+  const front = current ? null : owner[0] ?? null;
+  const behind = front ? owner.slice(1) : owner;
   /** The one count of the page (headline, ticket, tab, bar): the API's open asks, less those decided
    * in this visit that the API has not been read again for. */
   const leftCount = Math.max(0, view.total - [...decided].filter((id) => live.has(id)).length);
@@ -192,21 +202,30 @@ export function ThisWeek({ lang, view, actions, now, initial, tabs, onCount, own
   }, [busy, actions, showToast, t, view]);
 
   const skip = useCallback(async (f: Finding) => {
-    if (busy) return;
+    if (busy || !actions.skip) return;
     setBusy({ id: f.id, kind: "decline" });
     try { await actions.skip(f); setDecided((d) => new Set(d).add(f.id)); showToast({ title: t.toastNotNow, body: t.toastNotNowBody, undo: false, undoId: null }); actions.refresh?.(); }
     catch (e) { showToast({ title: t.toastNotNow, body: actions.sayError(e), undo: false, undoId: null }); }
     finally { setBusy(null); }
   }, [busy, actions, showToast, t]);
 
+  /** "My hours are set": the owner's word, kept for this season. It leaves the open asks. */
+  const seasonDone = useCallback(async (f: Finding) => {
+    if (busy || !actions.markDone) return;
+    setBusy({ id: f.id, kind: "approve" });
+    try { await actions.markDone(f); setDecided((d) => new Set(d).add(f.id)); showToast({ title: t.toastDone, body: T4[lang].seasonToast, undo: false, undoId: null }); actions.refresh?.(); }
+    catch (e) { showToast({ title: t.toastDone, body: actions.sayError(e), undo: false, undoId: null }); }
+    finally { setBusy(null); }
+  }, [busy, actions, showToast, t, lang]);
+
   const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
   const markDone = useCallback(async (f: Finding) => {
     if (busy || !actions.markDone) return;
     setBusy({ id: f.id, kind: "decline" });
-    try { await actions.markDone(f); setDoneIds((d) => new Set(d).add(f.id)); showToast({ title: t.toastDone, body: t.toastDoneBody, undo: false, undoId: null }); actions.refresh?.(); }
+    try { await actions.markDone(f); setDoneIds((d) => new Set(d).add(f.id)); showToast({ title: t.toastDone, body: f.rule_id === "season_due" ? T4[lang].seasonToast : recorded ? T4[lang].doneBodyRecorded : t.toastDoneBody, undo: false, undoId: null }); actions.refresh?.(); }
     catch (e) { showToast({ title: t.toastDone, body: actions.sayError(e), undo: false, undoId: null }); }
     finally { setBusy(null); }
-  }, [busy, actions, showToast, t]);
+  }, [busy, actions, showToast, t, recorded, lang]);
 
   const openSheet = useCallback((ask: AskView) => {
     lastFocus.current = document.activeElement as HTMLElement | null;
@@ -279,13 +298,16 @@ export function ThisWeek({ lang, view, actions, now, initial, tabs, onCount, own
   const onItsWay = current && currentP && currentDecided && ["approved", "sent", "live"].includes(stageOf(currentP))
     ? (current.day ? t.afterLeadDay(current.day, current.after, current.where) : t.afterLead(currentP.field_label, current.where)) : "";
 
+  const steps = view.onlyYou.filter((o) => !doneIds.has(o.f.id));
+
   return (
     <div className="d2" data-lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} lang={lang}>
       <div className="d2-col">
         {tabs}
+        {notice}
         {view.sample ? <p className="d2-sr">{t.sample}</p> : null}
         <PageBrief lang={lang} state={view.state} count={leftCount + shownDecided} decided={shownDecided} remaining={remaining} onItsWay={onItsWay}
-          checkedAt={view.checkedAt} recordedOn={view.recordedOn} sample={view.sample} tally={view.tally} previous={view.previous} />
+          checkedAt={view.checkedAt} recordedOn={view.recordedOn} recorded={recorded} yours={steps.length} staff={!actions.markDone} sample={view.sample} tally={view.tally} previous={view.previous} />
 
         {current && currentP ? (
           <AskTicket ask={current} p={currentP} lang={lang} approvers={view.approvers} today={today} checkedAt={view.checkedAt}
@@ -294,29 +316,28 @@ export function ThisWeek({ lang, view, actions, now, initial, tabs, onCount, own
             draft={draft} onEdit={actions.changeAfter && draftFor(currentP) ? (on) => setDraft(on ? draftFor(currentP) : null) : undefined}
             onDraft={setDraft} onApprove={() => void approve(current)} onDecline={() => void decline(current)} onUndo={() => void undo(currentP, current.p.id)}
             onWhy={() => openSheet(current)} error={error} peeks={Math.min(2, rest.length + owner.length)} nextCheckAt={view.nextCheckAt} own={own} />
-        ) : view.state === "noConnection" ? (
-          <div className="d2-empty d2-nosource">
-            <p><b>{t.noSourceTitle}</b> <Say lang={lang}>{t.noSourceBody}</Say></p>
-            {actions.hrefs.setup ? <a className="d2-btn d2-btn-line" href={actions.hrefs.setup}>{t.noSourceAction}</a> : null}
-          </div>
-        ) : view.state !== "content" || !view.total ? (
-          <div className="d2-empty"><p><Say lang={lang}>{t.emptyBody}</Say></p></div>
+        ) : front ? (
+          <SeasonTicket f={front} lang={lang} index={1} of={view.total} busy={busy !== null} peeks={Math.min(2, behind.length)}
+            hours={actions.markDone ? <SeasonHours lang={lang} onAnswered={() => { setDecided((d) => new Set(d).add(front.id)); showToast({ title: t.toastDone, body: T4[lang].seasonToast, undo: false, undoId: null }); actions.refresh?.(); }} /> : undefined}
+            onDone={actions.markDone ? () => void seasonDone(front) : undefined} onSkip={actions.skip ? () => void skip(front) : undefined} />
+        ) : (view.state !== "content" || !view.total) && !steps.length ? (
+          <div className="d2-empty"><p><Say lang={lang}>{recorded ? T4[lang].recordedNext : t.emptyBody}</Say></p></div>
         ) : null}
 
-        <WaitingFan lang={lang} asks={rest} owner={owner} startIndex={2} of={current?.of ?? view.total} open={fan} onToggle={() => setFan((v) => !v)}
-          onApprove={(a) => void approve(a)} onDecline={(a) => void decline(a)} onWhy={openSheet} onSkip={(f) => void skip(f)} busyId={busy?.id ?? null} />
+        <WaitingFan lang={lang} asks={rest} owner={behind} startIndex={2} of={current?.of ?? view.total} open={fan} onToggle={() => setFan((v) => !v)}
+          onApprove={(a) => void approve(a)} onDecline={(a) => void decline(a)} onWhy={openSheet} onSkip={actions.skip ? (f) => void skip(f) : undefined} onSeasonDone={actions.markDone ? (f) => void seasonDone(f) : undefined} busyId={busy?.id ?? null} />
         {view.alsoNoticed > 0 ? <p className="d2-small d2-muted d2-also"><Say lang={lang}>{t.waitTurn(view.alsoNoticed)}</Say></p> : null}
 
         {own && !ownInTicket ? <OwnRecords view={own} lang={lang} /> : null}
 
-        <OnlyYouList lang={lang} items={view.onlyYou.filter((o) => !doneIds.has(o.f.id))} busyId={busy?.id ?? null} onDone={actions.markDone ? (f) => void markDone(f) : undefined} />
+        <OnlyYouList lang={lang} items={steps} busyId={busy?.id ?? null} recorded={recorded} only={!view.total} onDone={actions.markDone ? (f) => void markDone(f) : undefined} />
 
         <ReceiptsList lang={lang} rows={view.receipts.filter((r) => r.kind !== "change" || !asks.some((a) => a.p.id === r.p.id)).map((r) => (r.kind === "change" && overrides[r.p.id] ? { ...r, p: overrides[r.p.id] } : r))}
           people={view.approvers} tally={view.tally} checkedAt={view.checkedAt} checksHref={actions.hrefs.checks}
-          onUndo={(r) => void undo(r.p, r.p.id)} busyId={busy?.id ?? null} />
+          recorded={recorded} onUndo={(r) => void undo(r.p, r.p.id)} busyId={busy?.id ?? null} />
       </div>
 
-      <AgentBar lang={lang} asks={Math.max(0, leftCount)} latest={latest} nextCheckAt={view.nextCheckAt} onSearch={search} onAsks={focusAsk}
+      <AgentBar lang={lang} asks={Math.max(0, leftCount)} latest={latest} nextCheckAt={recorded ? null : view.nextCheckAt} onSearch={search} onAsks={focusAsk}
         toast={toastShown ? <Toast toast={toastShown} lang={lang} onUndo={toastUndo} onDismiss={() => setToast(null)} /> : null} />
 
       {sheet ? (

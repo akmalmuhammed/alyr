@@ -26,7 +26,7 @@ SPEC_ERRORS = ("forbidden", "not_found", "proposal_closed", "proposal_decided", 
                "needs_fact", "bad_hours", "bad_phone", "bad_fact", "nothing_to_propose",
                "connector_cannot_write", "bad_manager", "bad_setting", "proposal_in_flight")
 FAILURE_CODES = ("stale_before", "connector_off", "connector_unavailable", "not_permitted",
-                 "refused", "apply_gave_up")
+                 "refused", "apply_gave_up", "owner_step")
 
 
 def test_every_string_exists_is_not_empty_and_has_no_ellipsis():

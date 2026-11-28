@@ -395,17 +395,32 @@ def test_approved_sent_under_review_then_live_at_the_check_about_20_hours_later(
     assert ar["life"]["text"] == "ظاهر: رآه الفحص في الملف التجاري"
 
 
-def test_the_website_has_no_review_and_is_live_at_the_check(client_factory, monkeypatch):
-    # P2: no connector writes a website (DECISIONS #8, fix #4); the life of a website change is
-    # still code, so it is checked with a sample that may write the website's hours.
-    monkeypatch.setattr(sample.SampleConnector, "writes", sample.WRITES | {("website", "hours")})
-    monkeypatch.setattr(sample.SampleConnector, "undoable", sample.WRITES | {("website", "hours")})
-    shop = prepared_shop(client_factory, monkeypatch)
-    p = find(shop.owner, "hours_conflict", "Industrial Area")
-    approve(shop.owner, p)
+def test_a_website_change_applied_before_is_still_followed_to_live(shop):
+    # P5: no proposal changes a website any more (DECISIONS #8); one applied before v0.3.29 keeps
+    # its life, so a copy of an applied listing change stands for it.
+    listing = find(shop.owner, "hours_missing", "Al Sadd")
+    approve(shop.owner, listing)
+    same_columns = (
+        "finding_id, location_id, type, connector_kind, subject_ref, change, severity, "
+        "proposer_kind, proposed_at, expires_at, opened_at, status, decided_by, decided_name, "
+        "decided_channel, decided_at, approved_as, life, life_history, applied_at, receipt, "
+        "undo_until, verification, verify_at, tenant_id"
+    )
+    from_listing = same_columns.replace(
+        "finding_id", "(select f.id from discovery_findings f where f.tenant_id = "
+        "discovery_proposals.tenant_id and f.rule_id = 'hours_conflict' limit 1)", 1)
+    copied = owner_sql(
+        f"insert into discovery_proposals (target, change_hash, {same_columns}) "
+        f"select 'website', repeat('b', 64), {from_listing} from discovery_proposals "
+        "where id = $1 returning id", UUID(listing["id"]))
+    owner_sql(
+        "insert into discovery_sample_state (tenant_id, location_id, target, field, subject_ref, "
+        "value, proposal_id) select tenant_id, location_id, 'website', field, subject_ref, value, "
+        "$2 from discovery_sample_state where tenant_id = $1", shop.tenant_id, copied[0]["id"])
+    p = {"id": str(copied[0]["id"])}
     at = applied_at(shop, p["id"])
-    assert check_changes(shop, at + timedelta(hours=1))["pending_review"] == 0
-    assert check_changes(shop, at + timedelta(hours=21))["live"] == 1
+    check_changes(shop, at + timedelta(hours=1))
+    check_changes(shop, at + timedelta(hours=21))
     assert [s["state"] for s in get(shop.owner, p["id"])["life_history"]] == [
         "approved", "sent", "live"]
 
@@ -661,6 +676,7 @@ def test_the_template_outside_the_window_carries_the_same_three_and_is_held():
 def test_the_overview_says_when_alyr_checks_next_and_the_checks_matched_before(shop):
     shop.owner.put(f"{BASE}/settings", json={"weekly_run": True})
     run_check_up(shop.owner)
+    same_checks_as_last(shop)
     over = shop.owner.get(f"{BASE}/overview").json()
     previous = over["checks"]["previous"]
     assert set(previous) == {"matched", "measured", "at"} and previous["matched"] >= 0
@@ -668,6 +684,34 @@ def test_the_overview_says_when_alyr_checks_next_and_the_checks_matched_before(s
     last = datetime.fromisoformat(shop.owner.get(f"{BASE}/runs/latest").json()["finished_at"])
     assert next_at - last >= timedelta(days=7) - timedelta(minutes=1)
     assert next_at.astimezone(ZoneInfo("Asia/Qatar")).hour >= 6
+
+
+def same_checks_as_last(shop, change: str = "checks") -> None:
+    """The check-up before the last one measured what the last one did; `change` is SQL over the
+    last one's `checks`."""
+    owner_sql(
+        f"update discovery_runs r set checks = (select {change} from discovery_runs "
+        "where tenant_id = $1 and status = 'done' order by created_at desc limit 1) "
+        "where r.id = (select id from discovery_runs where tenant_id = $1 and status = 'done' "
+        "order by created_at desc offset 1 limit 1)", shop.tenant_id)
+
+
+def test_the_change_since_the_last_check_is_said_only_over_the_same_checks(shop):
+    """Live, 29 Nov: "47 of 56 checks match, Up from 34" when the check-up before had 47 checks."""
+    run_check_up(shop.owner)
+
+    def previous():
+        return shop.owner.get(f"{BASE}/overview").json()["checks"]["previous"]
+
+    same_checks_as_last(shop)
+    over = shop.owner.get(f"{BASE}/overview").json()["checks"]
+    assert (previous()["matched"], previous()["measured"]) == (over["matched"], over["measured"])
+    # one check fewer, or one that could not be told then: the two are not set against each other
+    same_checks_as_last(shop, "checks - 0")
+    assert previous() is None
+    same_checks_as_last(shop, "jsonb_set(checks, '{0,state}', case when checks->0->>'state' = "
+                              "'not_measured' then '\"pass\"' else '\"not_measured\"' end::jsonb)")
+    assert previous() is None
 
 
 def test_with_the_weekly_check_off_there_is_no_next_check_time(shop):

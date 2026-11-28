@@ -22,6 +22,11 @@ import { Setup, type Choice, type SetupStage } from "./Setup";
 import { buildAnswers, buildChecks, buildProof, knownFacts, type ChecksView, type ChangeReceipt, type ProofView } from "./screens";
 import { Toast, type ToastData } from "./Toast";
 import { whereOf, beforeAfter } from "./logic";
+import { T4 } from "./copy4";
+import { Ic } from "./icons";
+import { Say, day } from "./parts";
+import type { SourceState } from "./sourceState";
+import type { CheckUp } from "./useCheckUp";
 
 /** The foot of a page: ALYR's bar, with a toast in its lane when there is one. */
 export type Foot = (toast: ReactNode) => ReactNode;
@@ -29,6 +34,19 @@ type Load<V> = { kind: "loading" } | { kind: "error"; message: string } | { kind
 
 const POLL_MS = 2000;
 const MAX_POLLS = 90;
+
+/** Why no check-up starts from here, and the one step that works (a demo shop's sample). */
+function SetupNote({ lang, source, canManage, onTurnOn, turningOn }: { lang: D2Lang; source: SourceState; canManage: boolean; onTurnOn: () => void; turningOn: boolean }) {
+  if (source.canRun) return null;
+  const t4 = T4[lang];
+  return (
+    <div className="d2s-nosource" role="note">
+      <span className="d2s-caution-ic"><Ic name={source.recorded ? "eye" : "alert"} size="sm" /></span>
+      <div><b>{source.recorded ? t4.recordedTag : T2[lang].noSourceTitle}</b><p>{source.recorded ? <><Say lang={lang}>{t4.recordedText(source.observedOn ? day(`${source.observedOn}T12:00:00Z`, lang) : "")}</Say>{source.old && source.daysOld !== null ? <> <Say lang={lang}>{t4.recordedOld(source.daysOld)}</Say></> : null} </> : null}<Say lang={lang}>{source.recorded ? t4.setupRecorded : source.demo ? t4.setupTurnOn : t4.setupNotConnected}</Say></p></div>
+      {source.gate === "turnOn" && canManage ? <button className="d2-btn d2-btn-line d2-btn-sm" type="button" onClick={onTurnOn} disabled={turningOn}>{t4.turnOn}</button> : null}
+    </div>
+  );
+}
 
 /** Read a check-up until it is done or failed (at most three minutes). */
 async function untilFinished(lang: D2Lang, run: Run, onStep: (run: Run) => void, stopped: () => boolean): Promise<Run> {
@@ -55,13 +73,11 @@ function useToast() {
 
 // ── Checks ─────────────────────────────────────────────
 
-export function LiveChecks({ lang, tabs, foot, hrefs }: { lang: D2Lang; tabs: ReactNode; foot: Foot; hrefs: ChecksHrefs }) {
+export function LiveChecks({ lang, tabs, foot, hrefs, source, checkup, notice }: { lang: D2Lang; tabs: ReactNode; foot: Foot; hrefs: ChecksHrefs; source: SourceState | null; checkup: CheckUp; notice?: ReactNode }) {
   const t2 = T2[lang];
   const [load, setLoad] = useState<Load<ChecksView>>({ kind: "loading" });
   const [own, setOwn] = useState<FirstPartyAnswer | null>(null);
   const [nextCheck, setNextCheck] = useState<string | null>(null);
-  const [run, setRun] = useState<Run | null>(null);
-  const [error, setError] = useState("");
   const { toast, show, hide } = useToast();
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -90,27 +106,25 @@ export function LiveChecks({ lang, tabs, foot, hrefs }: { lang: D2Lang; tabs: Re
     return () => clearTimeout(start);
   }, [read]);
 
-  const checkAgain = useCallback(async () => {
-    setError("");
-    try {
-      const started = await discovery.startRun(lang);
-      setRun(started);
-      const done = await untilFinished(lang, started, (r) => { if (alive.current) setRun(r); }, () => !alive.current);
-      if (!alive.current) return;
-      setRun(null);
-      const view = await read();
-      if (done.status === "done" && view?.tally) show(t2.checkingDone, t2.checkingDoneBody(view.tally.matched, view.tally.measured));
-      else if (done.status === "failed") setError(t2.checkingFailed);
-    } catch (e) {
-      setRun(null);
-      setError(sayError(e, lang));
-    }
-  }, [lang, read, show, t2]);
+  // A check-up that ended while the page was open: its results, said once.
+  const seen = useRef(checkup.finished);
+  useEffect(() => {
+    if (checkup.finished === seen.current) return;
+    seen.current = checkup.finished;
+    const ended = checkup.last;
+    const take = setTimeout(() => {
+      void read().then((view) => {
+        if (alive.current && ended?.status === "done" && view?.tally) show(t2.checkingDone, t2.checkingDoneBody(view.tally.matched, view.tally.measured));
+      });
+    }, 0);
+    return () => clearTimeout(take);
+  }, [checkup.finished, checkup.last, read, show, t2]);
 
   if (load.kind === "loading") return <LoadingScreen lang={lang} tabs={tabs} />;
   if (load.kind === "error") return <ErrorScreen lang={lang} tabs={tabs} message={load.message} onRetry={() => { setLoad({ kind: "loading" }); void read(); }} />;
   return (
-    <Checks lang={lang} view={load.value} own={own} tabs={tabs} hrefs={hrefs} nextCheckAt={nextCheck} run={run} onCheckAgain={() => void checkAgain()} busy={!!run} error={error}
+    <Checks lang={lang} view={load.value} own={own} tabs={tabs} hrefs={hrefs} nextCheckAt={nextCheck} run={checkup.run} onCheckAgain={() => void checkup.start()} busy={checkup.starting} error={checkup.error}
+      canRun={source?.canRun ?? false} recorded={source?.recorded ?? false} sample={source?.sample ?? false} notice={notice}
       foot={foot(toast ? <Toast toast={toast} lang={lang} onUndo={() => {}} onDismiss={hide} /> : null)} />
   );
 }
@@ -119,7 +133,7 @@ export function LiveChecks({ lang, tabs, foot, hrefs }: { lang: D2Lang; tabs: Re
 
 type ProofData = { proposals: Proposal[]; done: Finding[]; team: TeamMember[] | null; sourceKind: string };
 
-export function LiveProof({ lang, tabs, foot, onChanged }: { lang: D2Lang; tabs: ReactNode; foot: Foot; onChanged?: () => void }) {
+export function LiveProof({ lang, tabs, foot, onChanged, source, notice }: { lang: D2Lang; tabs: ReactNode; foot: Foot; onChanged?: () => void; source: SourceState | null; notice?: ReactNode }) {
   const [load, setLoad] = useState<Load<ProofData>>({ kind: "loading" });
   const [busy, setBusy] = useState<string | null>(null);
   const { toast, show, hide } = useToast();
@@ -162,14 +176,14 @@ export function LiveProof({ lang, tabs, foot, onChanged }: { lang: D2Lang; tabs:
     }
   };
   return (
-    <Proof lang={lang} view={view} tabs={tabs} people={approversOf(data.team)} sourceKind={data.sourceKind} onUndo={(r) => void undo(r)} busyId={busy}
+    <Proof lang={lang} view={view} tabs={tabs} people={approversOf(data.team)} sourceKind={data.sourceKind} onUndo={(r) => void undo(r)} busyId={busy} notice={notice} sample={source?.sample ?? false}
       foot={foot(toast ? <Toast toast={toast} lang={lang} onUndo={() => {}} onDismiss={hide} /> : null)} />
   );
 }
 
 // ── Answers ────────────────────────────────────────────
 
-export function LiveAnswers({ lang, tabs, foot }: { lang: D2Lang; tabs: ReactNode; foot: Foot }) {
+export function LiveAnswers({ lang, tabs, foot, sample }: { lang: D2Lang; tabs: ReactNode; foot: Foot; sample: boolean }) {
   const [load, setLoad] = useState<Load<AnswersAnswer>>({ kind: "loading" });
   const [nextCheckAt, setNextCheckAt] = useState<string | null>(null);
   const read = useCallback(async () => {
@@ -186,19 +200,20 @@ export function LiveAnswers({ lang, tabs, foot }: { lang: D2Lang; tabs: ReactNod
   }, [read]);
   if (load.kind === "loading") return <LoadingScreen lang={lang} tabs={tabs} />;
   if (load.kind === "error") return <ErrorScreen lang={lang} tabs={tabs} message={load.message} onRetry={() => { setLoad({ kind: "loading" }); void read(); }} />;
-  return <Answers lang={lang} view={buildAnswers(load.value)} api={load.value} tabs={tabs} foot={foot(null)} nextCheckAt={nextCheckAt} />;
+  return <Answers lang={lang} view={buildAnswers(load.value)} api={load.value} tabs={tabs} foot={foot(null)} nextCheckAt={nextCheckAt} sample={sample} />;
 }
 
 // ── Set up ─────────────────────────────────────────────
 
 type SetupData = { packs: Pack[]; saved: Choice; chosen: boolean; place: Place | null; facts: Fact[]; sourceKind: string };
 
-export function LiveSetup({ lang, canManage, onDone, tabs }: { lang: D2Lang; canManage: boolean; onDone: () => void; tabs?: ReactNode }) {
+export function LiveSetup({ lang, canManage, onDone, tabs, source, onTurnOn, turningOn }: { lang: D2Lang; canManage: boolean; onDone: () => void; tabs?: ReactNode; source: SourceState | null; onTurnOn: () => void; turningOn: boolean }) {
   const t2 = T2[lang];
   const [load, setLoad] = useState<Load<SetupData>>({ kind: "loading" });
   const [choice, setChoice] = useState<Choice>({ family: null, trade: null });
   const [stage, setStage] = useState<SetupStage>("idle");
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
@@ -221,6 +236,23 @@ export function LiveSetup({ lang, canManage, onDone, tabs }: { lang: D2Lang; can
     const start = setTimeout(() => { void read(); }, 0);
     return () => clearTimeout(start);
   }, [read]);
+
+  // Where no check-up starts from here, the kind is kept and nothing else happens.
+  const saveOnly = !!source && !source.canRun;
+  const saveKind = useCallback(async () => {
+    if (load.kind !== "ready" || !choice.family || stage !== "idle") return;
+    setError("");
+    setSaved(false);
+    setStage("saving");
+    try {
+      await discovery2.setPack(lang, choice.family, choice.trade);
+      if (alive.current) setSaved(true);
+    } catch (e) {
+      setError(sayError(e, lang) || t2.saveFailed);
+    } finally {
+      setStage("idle");
+    }
+  }, [load, choice, stage, lang, t2]);
 
   const checkNow = useCallback(async () => {
     if (load.kind !== "ready" || !choice.family || (stage !== "idle" && stage !== "done")) return;
@@ -245,10 +277,10 @@ export function LiveSetup({ lang, canManage, onDone, tabs }: { lang: D2Lang; can
   if (load.kind === "error") return <ErrorScreen lang={lang} tabs={tabs} message={load.message} onRetry={() => { setLoad({ kind: "loading" }); void read(); }} />;
   const data = load.value;
   return (
-    <Setup lang={lang} packs={data.packs} choice={choice} onChoose={setChoice} canManage={canManage} tabs={tabs}
+    <Setup lang={lang} packs={data.packs} choice={choice} onChoose={(next) => { setSaved(false); setChoice(next); }} canManage={canManage} tabs={tabs}
       google={<><GoogleMapsLink lang={lang} canManage={canManage} /><GulfHours lang={lang} canManage={canManage} /></>}
       known={knownFacts({ place: data.place, facts: data.facts, sourceKind: data.sourceKind, lang })}
-      stage={stage} error={error} onCheckNow={() => void checkNow()}
-      noSource={!data.sourceKind} connectHref={canManage ? "/app/connections" : null} />
+      stage={stage} error={error} onCheckNow={() => void (saveOnly ? saveKind() : checkNow())}
+      note={source ? <SetupNote lang={lang} source={source} canManage={canManage} onTurnOn={onTurnOn} turningOn={turningOn} /> : null} noSource={!!source && !source.connected} recorded={!!source?.recorded} saveOnly={saveOnly} saved={saved} />
   );
 }

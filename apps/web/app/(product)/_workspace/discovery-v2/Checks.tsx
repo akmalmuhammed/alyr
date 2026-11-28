@@ -10,6 +10,7 @@
 import { useState, type ReactNode } from "react";
 import type { FirstPartyAnswer, FpSource, Run } from "../discoveryApi";
 import { T3 } from "./copy3";
+import { T4 } from "./copy4";
 import { windowTotals } from "./ownLogic";
 import { formatPhone } from "../orders/logic";
 import { stepKind } from "../discoveryLogic";
@@ -21,9 +22,9 @@ import { Ic } from "./icons";
 import { Ltr, Say, dayTime } from "./parts";
 import { bidiValue, filterRows, linesOf, placeNamer, sentenceList, type CheckFilter, type CheckGroup, type CheckLine, type CheckRowView, type ChecksView } from "./screens";
 
-export type ChecksHrefs = { week: string; setup: string | null; connections: string | null; task: (findingId: string) => string };
+export type ChecksHrefs = { week: string; setup: string | null; connections: string | null };
 
-export function Checks({ lang, view, tabs, foot, hrefs, nextCheckAt, run, onCheckAgain, busy, error, initialFilter = "all", openFirstCard = false, own = null }: {
+export function Checks({ lang, view, tabs, foot, hrefs, nextCheckAt, run, onCheckAgain, busy, error, initialFilter = "all", openFirstCard = false, own = null, canRun = true, recorded = false, sample = false, notice }: {
   lang: D2Lang;
   view: ChecksView;
   tabs: ReactNode;
@@ -41,6 +42,13 @@ export function Checks({ lang, view, tabs, foot, hrefs, nextCheckAt, run, onChec
   openFirstCard?: boolean;
   /** ALYR's own records (`GET /first-party`): the facts the "Your own data" group is checked with. */
   own?: FirstPartyAnswer | null;
+  /** A check-up may be started from here. A source ALYR recorded is run by ALYR, never from here. */
+  canRun?: boolean;
+  recorded?: boolean;
+  /** The made-up sample business: said once on the page. */
+  sample?: boolean;
+  /** Whose look is shown, and a check-up that did not finish. */
+  notice?: ReactNode;
 }) {
   const t = T2[lang];
   const [filter, setFilter] = useState<CheckFilter>(initialFilter);
@@ -51,6 +59,7 @@ export function Checks({ lang, view, tabs, foot, hrefs, nextCheckAt, run, onChec
   return (
     <ScreenFrame lang={lang} foot={foot}>
       {tabs}
+      {notice}
       <section className="d2-brief">
         {view.tally ? (
           <>
@@ -58,13 +67,14 @@ export function Checks({ lang, view, tabs, foot, hrefs, nextCheckAt, run, onChec
             <p className="d2-sub">
               <Say lang={lang}>{t.differSub(view.tally.measured - view.tally.matched)}</Say>{" "}
               {view.checkedAt ? <Say lang={lang}>{t.checkedFor(dayTime(view.checkedAt, lang), kindWords)}</Say> : null}
+              {sample ? <> {T4[lang].sampleLine}</> : null}
               {hrefs.setup ? <> <a className="d2-link" href={hrefs.setup}>{t.changeKind}</a></> : null}
             </p>
           </>
         ) : (
           <>
             <h1 className="d2-display">{t.checksNone}</h1>
-            <p className="d2-sub">{t.checksNoneBody}</p>
+            <p className="d2-sub">{recorded ? <Say lang={lang}>{T4[lang].recordedNext}</Say> : t.checksNoneBody}</p>
           </>
         )}
       </section>
@@ -75,24 +85,27 @@ export function Checks({ lang, view, tabs, foot, hrefs, nextCheckAt, run, onChec
             items={(["all", "differ", "ok", "nm"] as const).map((key) => ({ key, label: t.filters[key], count: key === "all" ? null : view.counts[key] }))} />
         ) : <span />}
         <div className="d2s-toolbar-end">
-          {nextCheckAt ? <span><Say lang={lang}>{t.nextCheck(dayTime(nextCheckAt, lang))}</Say></span> : null}
-          <button className="d2-btn d2-btn-line d2-btn-sm" type="button" onClick={onCheckAgain} disabled={busy || !!run} data-tip={t.checkAgainTip}>
-            <Ic name="refresh" size="sm" />{t.checkAgain}
-          </button>
+          {recorded ? <span><Say lang={lang}>{T4[lang].recordedNext}</Say></span> : null}
+          {nextCheckAt && !recorded ? <span><Say lang={lang}>{t.nextCheck(dayTime(nextCheckAt, lang))}</Say></span> : null}
+          {canRun ? (
+            <button className="d2-btn d2-btn-line d2-btn-sm" type="button" onClick={onCheckAgain} disabled={busy || !!run} data-tip={t.checkAgainTip}>
+              <Ic name="refresh" size="sm" />{t.checkAgain}
+            </button>
+          ) : null}
         </div>
       </div>
       {error ? <p className="d2s-error" role="alert">{error}</p> : null}
 
       {run ? (
         <>
-          <CheckingCard lang={lang} run={run} />
+          <CheckingCard lang={lang} run={run} recorded={recorded} />
           <SkeletonGroups />
         </>
       ) : (
         view.groups.map((g) => {
           const rows = filterRows(g.rows, filter);
           if (!rows.length) return null;
-          return <Group key={g.id} lang={lang} group={g} rows={rows} placeName={placeName} hrefs={hrefs} measured={view.tally?.measured ?? 0} openKey={openKey} own={g.id === "own" ? own : null} filter={filter} />;
+          return <Group key={g.id} lang={lang} group={g} rows={rows} placeName={placeName} hrefs={hrefs} measured={view.tally?.measured ?? 0} openKey={openKey} own={g.id === "own" ? own : null} filter={filter} recorded={recorded} />;
         })
       )}
 
@@ -101,7 +114,7 @@ export function Checks({ lang, view, tabs, foot, hrefs, nextCheckAt, run, onChec
   );
 }
 
-function Group({ lang, group, rows, placeName, hrefs, measured, openKey, own = null, filter }: { lang: D2Lang; group: CheckGroup; rows: CheckRowView[]; placeName: (place: string) => string; hrefs: ChecksHrefs; measured: number; openKey: string | null; own?: FirstPartyAnswer | null; filter: CheckFilter }) {
+function Group({ lang, group, rows, placeName, hrefs, measured, openKey, own = null, filter, recorded }: { lang: D2Lang; group: CheckGroup; rows: CheckRowView[]; placeName: (place: string) => string; hrefs: ChecksHrefs; measured: number; openKey: string | null; own?: FirstPartyAnswer | null; filter: CheckFilter; recorded: boolean }) {
   const t = T2[lang];
   const t3 = T3[lang];
   const nm = rows.filter((r) => r.kind === "nm").length;
@@ -118,7 +131,7 @@ function Group({ lang, group, rows, placeName, hrefs, measured, openKey, own = n
       </header>
       {own ? <OwnFacts lang={lang} fp={own} /> : null}
       <ul className="d2s-card d2s-list d2s-checks">
-        {lines.filter((l) => l.kind === "differ").map((line) => (line.kind === "differ" ? <Row key={line.row.key} lang={lang} row={line.row} placeName={placeName} hrefs={hrefs} openCard={line.row.key === openKey} /> : null))}
+        {lines.filter((l) => l.kind === "differ").map((line) => (line.kind === "differ" ? <Row key={line.row.key} lang={lang} row={line.row} placeName={placeName} hrefs={hrefs} openCard={line.row.key === openKey} recorded={recorded} /> : null))}
         {/* Problems first. What matches and what was not measured fold into one summary row,
             side by side; each opens its own lines under it. */}
         {kinds.length ? (
@@ -147,15 +160,15 @@ function Group({ lang, group, rows, placeName, hrefs, measured, openKey, own = n
       </ul>
       {nm > 0 && (filter === "nm" || opened.nm) ? (
         <div className="d2s-nm-note">
-          <p><Say lang={lang}>{t.nmNote(nm, measured)}</Say><small>{group.id === "own" ? T3[lang].ownNmWhy : t.nmWhy}</small></p>
-          {hrefs.connections && group.id !== "own" ? <a className="d2-btn d2-btn-line d2-btn-sm" href={hrefs.connections}>{t.seeConnections}</a> : null}
+          <p><Say lang={lang}>{t.nmNote(nm, measured)}</Say><small>{group.id === "own" ? T3[lang].ownNmWhy : recorded ? T4[lang].recordedNm : t.nmWhy}</small></p>
+          {hrefs.connections && !recorded && group.id !== "own" ? <a className="d2-btn d2-btn-line d2-btn-sm" href={hrefs.connections}>{t.seeConnections}</a> : null}
         </div>
       ) : null}
     </section>
   );
 }
 
-function Row({ lang, row, placeName, hrefs, openCard }: { lang: D2Lang; row: CheckRowView; placeName: (place: string) => string; hrefs: ChecksHrefs; openCard: boolean }) {
+function Row({ lang, row, placeName, hrefs, openCard, recorded }: { lang: D2Lang; row: CheckRowView; placeName: (place: string) => string; hrefs: ChecksHrefs; openCard: boolean; recorded: boolean }) {
   const t = T2[lang];
   const place = row.place ? placeName(row.place) : null;
   const label = place ? t.atPlace(row.label, place) : row.label;
@@ -169,18 +182,20 @@ function Row({ lang, row, placeName, hrefs, openCard }: { lang: D2Lang; row: Che
   const tone = row.kind === "ok" ? "ok" : row.kind === "differ" ? "warn" : "nm";
   // With the sentence said, a chip only names where the evidence came from: one chip per source.
   const evidence = row.sentence ? row.evidence.filter((ev, i, all) => all.findIndex((x) => x.where === ev.where) === i) : row.evidence;
+  // What ALYR wrote down says whose look and which day it was on the row itself, never only in a hover card.
+  const marks = !!row.sentence && !recorded;
   return (
     <li data-kind={row.kind}>
       <span className={`d2s-cmark d2s-cmark-${row.kind}`} aria-hidden="true">{row.kind === "ok" ? <Ic name="check" size="xs" /> : null}</span>
       <div className="d2s-row-main">
         <p className="d2s-s">{sentence}</p>
-        {!row.sentence && evidence.length ? (
+        {!marks && evidence.length ? (
           <div className="d2s-evs">{evidence.map((ev, i) => <EvidenceChip key={`${ev.label}-${i}`} ev={ev} lang={lang} open={openCard && i === 0} brief={!!row.sentence} />)}</div>
         ) : null}
       </div>
       <span className="d2s-side">
         {/* The row says the sentence: each source is a mark whose card says what it showed and when. */}
-        {row.sentence && evidence.length ? <span className="d2s-evs-icons">{evidence.map((ev, i) => <EvidenceChip key={`${ev.label}-${i}`} ev={ev} lang={lang} open={openCard && i === 0} icon />)}</span> : null}
+        {marks && evidence.length ? <span className="d2s-evs-icons">{evidence.map((ev, i) => <EvidenceChip key={`${ev.label}-${i}`} ev={ev} lang={lang} open={openCard && i === 0} icon />)}</span> : null}
         <StatePill tone={tone}>{t.state[row.kind]}</StatePill>
         {row.kind === "differ" && row.askWaiting ? <a className="d2-btn d2-btn-line d2-btn-sm" href={hrefs.week}>{t.seeAsk}</a>
           // A website difference or an owner's task: the steps are on This week, with the exact text.
@@ -213,7 +228,7 @@ function Line({ lang, line }: { lang: D2Lang; line: Extract<CheckLine, { kind: "
 
 /** The Carbon "Checking now" card: the run's logged steps as they finish, and a bar that moves
  * only between the run's real states (queued, running, done). */
-export function CheckingCard({ lang, run }: { lang: D2Lang; run: Run }) {
+export function CheckingCard({ lang, run, recorded = false }: { lang: D2Lang; run: Run; recorded?: boolean }) {
   const t = T2[lang];
   const steps = run.steps.filter((s) => s.ok);
   const names = [...new Set(steps.map((s) => {
@@ -226,7 +241,7 @@ export function CheckingCard({ lang, run }: { lang: D2Lang; run: Run }) {
       <div className="d2s-ch-top"><span className="d2s-ch-mk" aria-hidden="true"><Mark /></span><b>{t.checkingTitle}</b>{run.status === "queued" ? <small>{t.checkingQueued}</small> : null}</div>
       <span className="d2s-ch-bar" aria-hidden="true"><i data-fill={fill} /></span>
       {names.length ? <ul>{names.map((name) => <li key={name}><span className="d2s-ch-d"><Ic name="check" size="xs" /></span><Ltr>{name}</Ltr></li>)}</ul> : null}
-      <p>{t.checkingBody}</p>
+      <p>{recorded ? <Say lang={lang}>{T4[lang].checkingRecorded}</Say> : t.checkingBody}</p>
     </section>
   );
 }

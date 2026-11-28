@@ -145,8 +145,9 @@ def _open_for_answer(season: seasons.Season, today: date, calendar, last_day: da
     return seasons.standing(season, calendar, today, last_day) == seasons.IN
 
 
-def _season_view(season: seasons.Season, today: date, calendar, places, sets, lang: str) -> dict:
-    stage = season.stage(today)
+def _season_view(
+    season: seasons.Season, today: date, calendar, places, sets, lang: str, ask: str | None
+) -> dict:
     confirmed = {}
     for place in places:
         chosen = next((s for s in sets.get(place["id"], ())
@@ -179,8 +180,10 @@ def _season_view(season: seasons.Season, today: date, calendar, places, sets, la
         "first_day": season.start.isoformat(),
         "needs_last_day": season.key in seasons.EIDS,
         "open": _open_for_answer(season, today, calendar, last),
-        "asked": stage is not None and not gulf.answered(
-            season, stage, [p["id"] for p in places], sets),
+        # Waiting for the owner: due, no hours kept for every place, and neither "My hours are set"
+        # nor "Not now" said about it.
+        "asked": season.due(today) and ask not in ("owner_done", "skipped") and not gulf.answered(
+            season, [p["id"] for p in places], sets),
         "confirmed": confirmed,
     }
 
@@ -195,7 +198,10 @@ async def _seasons_view(conn: asyncpg.Connection, lang: str) -> dict:
     calendar = await _calendar(conn, today)
     places = await conn.fetch(_PLACES)
     sets = await gulf.season_sets(conn)
-    views = [_season_view(s, today, calendar, places, sets, lang) for s in calendar]
+    ask = await conn.fetchval(
+        "select status from discovery_findings where fingerprint = $1",
+        rules.fingerprint("season_due", None))
+    views = [_season_view(s, today, calendar, places, sets, lang, ask) for s in calendar]
     return {
         "today": today.isoformat(),
         "places": [_place_view(p) for p in places],
@@ -249,29 +255,21 @@ async def set_season_hours(conn: asyncpg.Connection, caller: Caller, args: dict)
         conn, caller, place["id"], "season_hours.set",
         {"season": season.key, "year": season.year, "same": same},
     )
-    await refresh_season_ask(conn, datetime.now(UTC))
+    await refresh_season_ask(conn, datetime.now(UTC), answered=True)
     return await _seasons_view(conn, lang)
 
 
 # ── the seasonal ask, between check-ups ─────────────────────────────────────────────────────
 
 
-def _asked(evidence) -> set[tuple[str, str]]:
-    """(season, state) of each season an ask names: a new pair is a new question."""
-    out = set()
-    for item in evidence or []:
-        value = item.get("value") or ""
-        if value.startswith("~fp_season:"):
-            parts = value.split(":")
-            out.add((parts[1] + ":" + parts[2][:4], parts[3]))
-    return out
-
-
-async def refresh_season_ask(conn: asyncpg.Connection, now: datetime) -> str | None:
+async def refresh_season_ask(
+    conn: asyncpg.Connection, now: datetime, answered: bool = False
+) -> str | None:
     """Evaluate `season_due` on the calendar as it stands and write the one seasonal finding, the
-    way a check-up would: opened or updated when a season is due, closed when it was answered or its
-    day passed. One that the owner set aside or marked done opens again only when it asks something
-    new (another season, or Ramadan now announced). Nothing before a first check-up or with no
+    way a check-up would: opened or updated when a season is due, closed when its day passed. Kept
+    hours for every place (`answered`) close it as the owner's word does ("My hours are set"): the
+    same finding, done by the owner. One marked done opens again only for another season, and one
+    set aside also when Ramadan is announced. Nothing before a first check-up or with no
     connection on: there is no list for it to be on. Returns the finding's status, or None."""
     run = await conn.fetchval(
         "select id from discovery_runs where status = 'done' order by created_at desc limit 1")
@@ -302,19 +300,25 @@ async def refresh_season_ask(conn: asyncpg.Connection, now: datetime) -> str | N
                 "values ($1, $2, null, $3, $4, $5, '{}', $6, $6)",
                 outcome.fingerprint, rule.id, rule.kind, rule.severity, evidence, run)
             return "open"
-        new = bool(_asked(evidence) - _asked(row["evidence"]))
-        status = "open" if new or row["status"] not in ("skipped", "owner_done") else row["status"]
-        if status != row["status"] or _asked(evidence) != _asked(row["evidence"]):
+        status = row["status"]
+        if status == "owner_done":
+            new = bool(engine._seasons(evidence) - engine._seasons(row["evidence"]))
+        else:
+            new = bool(gulf.season_asks(evidence) - gulf.season_asks(row["evidence"]))
+        if new or status not in ("skipped", "owner_done"):
+            status = "open"
+        if status != row["status"] or new:
             await conn.execute(
                 "update discovery_findings set status = $2, evidence = $3, last_seen_at = now(), "
                 "resolved_run_id = case when $2 = 'open' then null else resolved_run_id end, "
                 "updated_at = now() where id = $1", row["id"], status, evidence)
         return status
-    if outcome.state == rules.PASS and row is not None and row["status"] in ("open", "owner_done"):
-        status = "verified" if row["status"] == "owner_done" else "gone"
+    if outcome.state == rules.PASS and row is not None and row["status"] == "open":
+        status = "owner_done" if answered else "gone"
         await conn.execute(
-            "update discovery_findings set status = $2, resolved_run_id = $3, updated_at = now() "
-            "where id = $1", row["id"], status, run)
+            "update discovery_findings set status = $2, "
+            "resolved_run_id = case when $2 = 'gone' then $3 else resolved_run_id end, "
+            "updated_at = now() where id = $1", row["id"], status, run)
         await proposals.promote(conn, now)  # a place among the three asks is free
         return status
     return row["status"] if row is not None else None

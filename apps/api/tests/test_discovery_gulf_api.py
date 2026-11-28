@@ -398,14 +398,17 @@ def test_an_announcement_is_asked_about_by_the_next_sweep_and_an_answer_closes_i
     for place in places(shop.owner):
         assert ask(shop)[0]["status"] == "open"
         confirm(shop.owner, place["id"], same=True)
-    assert ask(shop)[0]["status"] == "gone"
-    # announced: asked again, and the answer given to the expected date does not stand
+    # the same finding, done by the owner, like "My hours are set"
+    assert ask(shop)[0]["status"] == "owner_done"
+    run_check_up(shop.owner)
+    assert len(ask(shop)) == 1 and ask(shop)[0]["status"] in ("owner_done", "verified")
+    # announced: the answer stands for the season; another season is another question
     dated(first=1, on=0)
     sweep_now(shop)
+    assert ask(shop)[0]["status"] != "open"
+    dated("eid_al_fitr", first=3, on=0)
+    sweep_now(shop)
     assert ask(shop)[0]["status"] == "open"
-    for place in places(shop.owner):
-        confirm(shop.owner, place["id"], hours=NIGHTS)
-    assert ask(shop)[0]["status"] == "gone"
     # it is a question, not a change: no proposal came of any of it
     assert not owner_sql("select 1 from discovery_proposals p join discovery_findings f "
                          "on f.id = p.finding_id where p.tenant_id = $1 "
@@ -423,6 +426,35 @@ def test_an_ask_set_aside_stays_aside_until_it_asks_something_new(shop):
     assert ask(shop)[0]["status"] == "skipped"
     dated(first=1, on=0)
     sweep_now(shop)
+    assert ask(shop)[0]["status"] == "open"
+
+
+def test_my_hours_are_set_stands_for_the_season_and_hours_can_still_be_kept(shop):
+    run_check_up(shop.owner)
+    dated(state="expected", first=20, on=-5)
+    sweep_now(shop)
+    assert shop.owner.get(f"{BASE}/seasons").json()["seasons"][0]["asked"] is True
+    [item] = [f for f in findings(shop.owner) if f["rule_id"] == "season_due"]
+    shop.owner.post(f"{BASE}/findings/{item['id']}/status", json={"status": "owner_done"})
+    [season] = shop.owner.get(f"{BASE}/seasons").json()["seasons"]
+    assert season["asked"] is False and season["open"] is True
+    place = places(shop.owner)[0]["id"]
+    assert confirm(shop.owner, place, hours=NIGHTS).status_code == 200
+    assert ask(shop)[0]["status"] == "owner_done"
+    dated("eid_al_fitr", first=2, on=0)
+    sweep_now(shop)
+    assert ask(shop)[0]["status"] == "open"
+
+
+def test_a_check_up_opens_an_ask_set_aside_for_another_season(shop):
+    dated(state="expected", first=20, on=-5)
+    run_check_up(shop.owner)
+    [item] = [f for f in findings(shop.owner) if f["rule_id"] == "season_due"]
+    shop.owner.post(f"{BASE}/findings/{item['id']}/status", json={"status": "skipped"})
+    run_check_up(shop.owner)
+    assert ask(shop)[0]["status"] == "skipped"
+    dated("eid_al_fitr", first=2, on=0)
+    run_check_up(shop.owner)
     assert ask(shop)[0]["status"] == "open"
 
 

@@ -8,12 +8,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Field, Sheet, Switch } from "./CatalogUi";
+import { Field, Fold, Sheet, Switch } from "./CatalogUi";
 import { FactForm } from "./DiscoveryFacts";
 import { discovery, FACT_KEYS, type Fact, type FactKey, type Manager, type Place, type Settings, type TeamMember } from "./discoveryApi";
 import { T, type Lang } from "./discoveryCopy";
 import { formatDay, hoursText, placeName, sayError } from "./discoveryLogic";
 import { Loading, Problem, useLoad, useRecorded } from "./discoveryUi";
+import { formatPhone } from "./orders/logic";
 
 type Push = (text: string, options?: { tone?: "ok" | "bad" | "warn"; undo?: () => void }) => number;
 
@@ -95,7 +96,7 @@ export function DiscoverySettings({ lang, push }: { lang: Lang; push: Push }) {
       <section className="dv-block dv-setsec" aria-labelledby="dv-set-facts">
         <h2 id="dv-set-facts">{t.detailsTitle}</h2>
         <p className="dv-setintro">{t.detailsIntro}</p>
-        {everyPlace.map((place) => <PlaceFacts key={place.id} lang={lang} place={place} push={push} />)}
+        {everyPlace.map((place, i) => <PlaceFacts key={place.id} lang={lang} place={place} push={push} first={i === 0} only={everyPlace.length === 1} />)}
       </section>
 
       {/* A recorded source is run by ALYR staff, never on a schedule (D-169): there is no weekly check-up to switch. */}
@@ -149,7 +150,8 @@ function Managers({ lang, place, staff, push }: { lang: Lang; place: Place; staf
 
 // ── the confirmed details of one place ──────────────────
 
-function PlaceFacts({ lang, place, push }: { lang: Lang; place: Place; push: Push }) {
+// One place is open; with more, the rest fold and say how many of their details are confirmed.
+function PlaceFacts({ lang, place, push, first, only }: { lang: Lang; place: Place; push: Push; first: boolean; only: boolean }) {
   const t = T[lang];
   const [facts, reload] = useLoad<Fact[]>(() => discovery.facts(lang, place.id), `${lang}|${place.id}`);
   const [editing, setEditing] = useState<FactKey | null>(null);
@@ -158,7 +160,8 @@ function PlaceFacts({ lang, place, push }: { lang: Lang; place: Place; push: Pus
   const valueOf = (key: FactKey, fact: Fact): string => {
     if (key === "hours") return hoursText(fact.value, lang);
     const v = key === "phone" || key === "whatsapp" ? fact.value.phone : fact.value[key];
-    return typeof v === "string" ? v : "";
+    const said = typeof v === "string" ? v : "";
+    return key === "phone" || key === "whatsapp" ? fact.text || formatPhone(said) : said;
   };
   const sourceOf = (fact: Fact): string => {
     if (fact.default) return t.factDefault;
@@ -167,9 +170,10 @@ function PlaceFacts({ lang, place, push }: { lang: Lang; place: Place; push: Pus
     return fact.confirmed_by_name ? t.confirmedBy(fact.confirmed_by_name, date) : date ? t.confirmedOnly(date) : "";
   };
 
-  return (
-    <div className="dv-pfacts">
-      <h3><bdi dir="auto">{placeName(place, lang)}</bdi></h3>
+  const [open, setOpen] = useState(first);
+  const confirmed = (facts.data ?? []).filter((f) => !f.default).length;
+  const details = (
+    <>
       {facts.error && !facts.data ? <Problem lang={lang} error={facts.error} onRetry={() => void reload()} /> : !facts.data ? <Loading lang={lang} /> : (
         <ul className="dv-list">
           {FACT_KEYS.map((key) => {
@@ -198,6 +202,12 @@ function PlaceFacts({ lang, place, push }: { lang: Lang; place: Place; push: Pus
             onSaved={() => { setEditing(null); push(t.saved); void reload(true); }} />
         </Sheet>
       )}
+    </>
+  );
+  if (only) return <div className="dv-pfacts"><h3><bdi dir="auto">{placeName(place, lang)}</bdi></h3>{details}</div>;
+  return (
+    <div className="dv-pfacts">
+      <Fold title={placeName(place, lang)} summary={facts.data ? t.confirmedOf(confirmed, FACT_KEYS.length) : ""} open={open} onToggle={setOpen}>{details}</Fold>
     </div>
   );
 }

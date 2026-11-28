@@ -132,7 +132,7 @@ test("proof: receipts newest first, counted by kind", () => {
   const f = proofFixture("en");
   const v = buildProof(f.proposals, f.done);
   assert.equal(v.receipts.length, 6);
-  assert.deepEqual(v.counts, { all: 6, approved: 2, you: 2, fixed: 0, changed: 0, undone: 1, expired: 1, declined: 0 });
+  assert.deepEqual(v.counts, { all: 6, approved: 2, you: 2, fixed: 0, changed: 0, step: 0, undone: 1, expired: 1, declined: 0 });
   assert.equal(v.matches, 4);
   assert.deepEqual(v.deciders, ["Hana", "Omar"]);
   assert.equal(v.byYou, true);
@@ -287,4 +287,12 @@ test("percents are cut out so a screen holds each one left to right", () => {
   assert.deepEqual(percentRuns("لا تغيير (من 6 إلى 79% قبل)").filter((p) => p.pct).map((p) => p.text), ["79%"]);
   assert.deepEqual(percentRuns("from 6% to 79 %").filter((p) => p.pct).map((p) => p.text), ["6%", "79 %"]);
   assert.equal(percentRuns("no percent").length, 1);
+});
+
+test("checks: an old ask to change the owner's website is their step, never an ask to see", () => {
+  const rows = (waiting) => checks({ waiting }).groups.flatMap((g) => g.rows);
+  const row = rows([]).find((r) => r.kind === "differ" && r.finding && !r.askWaiting);
+  const ask = (target) => [{ id: "p", status: "proposed", target, finding_id: row.finding.id }];
+  assert.equal(rows(ask("website")).find((r) => r.key === row.key).askWaiting, false);
+  assert.equal(rows(ask("listing")).find((r) => r.key === row.key).askWaiting, true);
 });

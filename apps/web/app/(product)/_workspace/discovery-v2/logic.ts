@@ -329,3 +329,7 @@ export function dayKeyAt(ms: number): DayKey {
   const name = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "Asia/Qatar" }).format(new Date(ms));
   return WEEKDAY_KEY[name] ?? "sat";
 }
+
+/** Whether a count is drawn as digits beside its noun: Arabic one and two are whole words («قرار واحد»,
+ * «قراران»), and none is said («No asks waiting»). */
+export const showsCount = (count: number, lang: D2Lang): boolean => count > 0 && !(lang === "ar" && count <= 2);
