@@ -11,7 +11,7 @@ what is wrong), and never a review's words.
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
 
 import asyncpg
@@ -91,9 +91,13 @@ def _fact(row: asyncpg.Record) -> Fact:
     )
 
 
-async def load(conn: asyncpg.Connection, location_ids: list[UUID] | None = None) -> dict:
+async def load(
+    conn: asyncpg.Connection, location_ids: list[UUID] | None = None, *, as_typed: bool = False
+) -> dict:
     """`(location id, key) -> Fact` for the places given (all of the shop's when none): the
-    stored rows, then the defaults for `name` and `whatsapp` where there is no row."""
+    stored rows, then the defaults for `name` and `whatsapp` where there is no row. The hours are
+    the ones in force today (Ramadan's while it lasts, `gulf.facts_in_force`), which is what a
+    proposal reads; `as_typed` gives the usual hours as they were confirmed, for the screens."""
     places = await conn.fetch(
         "select id, name, whatsapp_e164 from discovery_locations "
         "where ($1::uuid[] is null or id = any($1))",
@@ -114,7 +118,11 @@ async def load(conn: asyncpg.Connection, location_ids: list[UUID] | None = None)
                 place["id"], "whatsapp", {"phone": place["whatsapp_e164"]}, "places", None, None,
                 True,
             )
-    return found
+    if as_typed:
+        return found
+    from alyr.modules.discovery import gulf  # gulf reads the rules, which facts never need
+
+    return await gulf.facts_in_force(conn, found, datetime.now(UTC))
 
 
 async def effective(conn: asyncpg.Connection, location_id: UUID, key: str) -> Fact | None:

@@ -21,7 +21,7 @@ import asyncpg
 
 from alyr.core.actions import module_on
 from alyr.db import Database
-from alyr.modules.discovery import KEY, apply, engine, proposals, retention
+from alyr.modules.discovery import KEY, apply, engine, gulf_actions, proposals, retention
 from alyr.modules.discovery.errors import DiscoveryError
 from alyr.modules.items import clock as shop_clock
 
@@ -66,6 +66,7 @@ async def sweep_shop(
         if not await module_on(conn, KEY):
             return done
         done["expired"] = await proposals.expire_due(conn, now)
+        await gulf_actions.refresh_season_ask(conn, now)  # an announcement, within the hour
         await proposals.promote(conn, now)  # an expired ask makes room for the next
         done["requeued"] = await apply.requeue_lost(conn, now)
         done["scheduled"] = await schedule_if_due(conn, now)

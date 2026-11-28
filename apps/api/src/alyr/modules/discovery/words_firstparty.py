@@ -15,6 +15,7 @@ from datetime import date
 
 from alyr.core.words import ORDERS, Noun, counted
 from alyr.modules.agent.words import DAY_PLURAL, DAY_SHORT, MONTHS
+from alyr.modules.discovery import words_gulf
 
 BOOKINGS: Noun = (("booking", "bookings"), ("حجز واحد", "حجزان", "حجوزات", "حجزاً"))
 
@@ -154,14 +155,16 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
         "what_happens": (
             "Nothing changes by itself. ALYR does not guess dates: they come from a calendar ALYR "
             "staff keep and correct when the official date is announced. This item closes once "
-            "the day arrives.",
+            "you confirm the hours of every place, or the day passes.",
             "لا يتغير شيء من تلقاء نفسه. لا تخمّن ALYR التواريخ: تأتي من تقويم يحتفظ به فريق "
-            "ALYR ويصححه حين يُعلن التاريخ الرسمي. يُغلق هذا البند حين يحل اليوم.",
+            "ALYR ويصححه حين يُعلن التاريخ الرسمي. يُغلق هذا البند حين تؤكد ساعات كل فرع، أو حين "
+            "يمر اليوم.",
         ),
         "what_is_needed": (
-            "The owner says whether the hours stay the same, and if not, the hours for those "
-            "days.",
-            "يحدد المالك إن كانت الساعات ستبقى كما هي، وإن لم تكن، فالساعات لتلك الأيام.",
+            "In Set up, the owner says whether the hours stay the same, and if not, the hours "
+            "for those days.",
+            "يحدد المالك في الإعداد إن كانت الساعات ستبقى كما هي، وإن لم تكن، فالساعات لتلك "
+            "الأيام.",
         ),
     },
 }
@@ -274,8 +277,8 @@ PASSES: dict[str, tuple[str, str]] = {
         "الاسم على صفحتك في Google بلغة واحدة.",
     ),
     "season_due": (
-        "By ALYR's calendar, no Ramadan, Eid or National Day is close.",
-        "حسب تقويم ALYR، لا يقترب رمضان أو العيد أو اليوم الوطني.",
+        "By ALYR's calendar, no season is close that still needs your hours.",
+        "حسب تقويم ALYR، لا يقترب موسم ما زال ينتظر ساعاتك.",
     ),
 }
 # A difference with no evidence left to quote (an older check-up): the rule's own words.
@@ -383,7 +386,7 @@ def value_text(value: str, lang: str) -> str | None:
         key, iso, state = value[len("~fp_season:"):].split(":")
         return _pick(SEASON_WHEN[state], lang).format(
             name=_pick(SEASON_NAMES[key], lang), day=_day(iso, lang))
-    return None
+    return words_gulf.value_text(value, lang)
 
 
 def rule_text(rule_id: str, field: str, lang: str) -> str:

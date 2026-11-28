@@ -17,6 +17,7 @@ Arabic is a draft for the native reviewer (ALY-66), each sentence whole, counts 
 from alyr.core.words import Noun, counted
 from alyr.modules.discovery import words as w
 from alyr.modules.discovery import words_firstparty as fpw
+from alyr.modules.discovery import words_gulf as gw
 
 PASS, FAIL, NOT_MEASURED = "pass", "fail", "not_measured"
 _ISOLATE = ("⁨", "⁩")  # a number, a name or a list inside an Arabic sentence
@@ -310,6 +311,8 @@ def sentence(rule_id: str, state: str, evidence: list[dict] | None, lang: str) -
         if state not in (PASS, FAIL, NOT_MEASURED):
             return None
         return fpw.check_sentence(rule_id, state, evidence, lang)
+    if rule_id in gw.SUBJECTS:
+        return gw.check_sentence(rule_id, state, evidence, lang)
     if rule_id not in SUBJECTS:
         return None
     if state == PASS:

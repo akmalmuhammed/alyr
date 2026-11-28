@@ -10,7 +10,7 @@ Friday hours are 13:00 to 22:00. "Today" is Thursday 26 Nov 2026, so the 4 weeks
 import dataclasses
 from datetime import UTC, date, datetime, timedelta
 
-from alyr.modules.discovery import firstparty, rules
+from alyr.modules.discovery import firstparty, rules, seasons
 from alyr.modules.discovery.connectors import Snapshot
 
 TODAY = date(2026, 11, 26)
@@ -27,9 +27,13 @@ WHATSAPP = "+97455550150"
 BOOKING = "https://web.test/b/nuqta-car-care"
 ORDER = "https://web.test/s/nuqta-car-care"
 WA_LINK = "https://wa.me/97455550150"
-# ALYR's real calendar, kept as imported: `discovery_support.discovery_shop` swaps the module's for
-# one far ahead, and the hand-made facts here still carry the real one.
-REAL_SEASONS = firstparty.SEASONS
+# A calendar as ALYR staff would have recorded it, National Day beside it: 1448's dates as published
+# in advance. The product holds no such date in its code (`seasons.py`); these are test data.
+REAL_SEASONS = tuple(sorted(seasons.national_days(TODAY) + (
+    firstparty.Season("ramadan", date(2027, 2, 8), 28, year=1448),
+    firstparty.Season("eid_al_fitr", date(2027, 3, 9), None, year=1448),
+    firstparty.Season("eid_al_adha", date(2027, 5, 16), None, year=1448),
+), key=lambda s: s.start))
 
 
 def activity(orders: dict[date, dict[int, int]] | None = None,

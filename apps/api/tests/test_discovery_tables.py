@@ -11,12 +11,13 @@ import pytest
 from conftest import APP_DSN
 from test_consent import owner_sql
 
-TABLES = ("discovery_answer_settings", "discovery_answers", "discovery_asks",
+TABLES = ("discovery_answer_settings", "discovery_answers", "discovery_app_hours",
+          "discovery_asks",
           "discovery_connections", "discovery_facts", "discovery_findings",
           "discovery_location_managers", "discovery_locations", "discovery_observations",
           "discovery_proposals",
           "discovery_reviews", "discovery_run_steps", "discovery_runs", "discovery_sample_state",
-          "discovery_settings")
+          "discovery_season_hours", "discovery_settings")
 MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 
 
@@ -29,7 +30,7 @@ def test_the_migrations_are_0120_to_0126_in_the_range_reserved_for_discovery():
     assert len(owner_sql("select name from schema_migrations where name like '012%'")) == 7
 
 
-def test_discovery_has_exactly_these_fifteen_tables():
+def test_discovery_has_exactly_these_seventeen_tables():
     rows = owner_sql("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace "
                      "where n.nspname = 'public' and c.relkind = 'r' and relname like 'discovery%' "
                      "order by 1")

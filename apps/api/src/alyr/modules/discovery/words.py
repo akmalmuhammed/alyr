@@ -643,7 +643,7 @@ def evidence_view(item: dict, lang: str) -> dict:
         "seen_at": item["seen_at"],
         # A recorded observation is a day, not a moment (its `seen_at` is noon of that day): the
         # screen shows the day in `where` and never a time of day nobody looked.
-        "day_only": item.get("source") == "manual",
+        "day_only": item.get("source") in ("manual", "owner"),
     }
 
 
