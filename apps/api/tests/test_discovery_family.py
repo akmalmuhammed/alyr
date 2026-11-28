@@ -5,6 +5,7 @@ in both languages. `test_discovery_family_pages.py` is what a page shows, and
 `test_discovery_family_api.py` the real path."""
 
 import dataclasses
+import inspect
 import re
 
 import pytest
@@ -23,11 +24,10 @@ from test_discovery_words import ARABIC, BANNED
 FAIL, PASS, NM = rules.FAIL, rules.PASS, rules.NOT_MEASURED
 LATIN = "we are a small place in doha and we would love to see you here " * 8
 SERVICES = (("Classic haircut", "قص شعر"), ("Beard trim", "تهذيب اللحية"))
-STAFF = (("Sameer Khalil", ""), ("Ramy Haddad", ""))
 AREAS = (("West Bay", "الخليج الغربي"), ("Lusail", "لوسيل"))
-HAVE = FamilyFacts(BOOKING, ORDER, SERVICES, STAFF, AREAS)
-IDS = ("menu_link", "order_link", "booking_link", "services_shown", "staff_shown", "areas_shown",
-       "callout_hours", "catalogue_link", "enquiry_route", "delivery_page")
+HAVE = FamilyFacts(BOOKING, ORDER, SERVICES, AREAS)
+IDS = ("menu_link", "order_link", "booking_link", "services_shown", "areas_shown", "callout_hours",
+       "catalogue_link", "enquiry_route", "delivery_page")
 
 
 def pages(**more) -> SitePages:
@@ -73,10 +73,6 @@ CASES = {
     ),
     "services_shown": (
         {"pg": pages()}, {"pg": pages(text=said("Beard trim"))}, {"pg": pages(complete=False)},
-    ),
-    "staff_shown": (
-        {"pg": pages()}, {"pg": pages(text=said("Sameer Khalil"))},
-        {"pg": pages(), "have": FamilyFacts()},
     ),
     "areas_shown": (
         {"pg": pages()}, {"pg": pages(text=said("Lusail"))},
@@ -173,14 +169,22 @@ def test_a_catalogue_is_the_alyr_page_or_the_site_s_own():
 
 
 def test_names_are_counted_never_quoted_and_one_name_alone_is_not_looked_for():
-    for rule_id, names in (("services_shown", SERVICES), ("staff_shown", STAFF),
-                           ("areas_shown", AREAS)):
+    for rule_id, names in (("services_shown", SERVICES), ("areas_shown", AREAS)):
         got = outcome(rule_id, pg=pages())
         assert [e.value for e in got.evidence] == ["~of:0:2", "5"]
         text = repr(got)
         assert not any(n and n in text for pair in names for n in pair)
         one = dataclasses.replace(HAVE, **{rule_id.removesuffix("_shown"): names[:1]})
         assert outcome(rule_id, pg=pages(), have=one).state == NM
+
+
+def test_no_check_is_about_a_person_s_name_and_none_is_read():
+    """Publishing a team member's name is not ours to ask for: it is personal data."""
+    assert {f.name for f in dataclasses.fields(FamilyFacts)} == {
+        "booking_page", "order_page", "services", "areas"}
+    source = inspect.getsource(family_rules)
+    assert "booking_resources" not in source and "contacts" not in source
+    assert not any("staff" in r or "team" in r for r in IDS)
 
 
 def test_a_name_in_a_script_the_site_is_not_written_in_is_not_looked_for():
@@ -237,7 +241,7 @@ def test_every_family_check_is_the_owner_s_and_none_can_become_a_proposal():
 
 def test_the_weights_and_what_a_difference_costs():
     assert {r.id: r.weight for r in family_rules.FAMILY_RULES} == {
-        "menu_link": 1, "order_link": 2, "booking_link": 2, "services_shown": 1, "staff_shown": 1,
+        "menu_link": 1, "order_link": 2, "booking_link": 2, "services_shown": 1,
         "areas_shown": 1, "callout_hours": 2, "catalogue_link": 1, "enquiry_route": 2,
         "delivery_page": 1}
     loc = location()
@@ -256,7 +260,7 @@ def test_each_family_brings_its_own_checks_and_trades_show_different_numbers():
     own = {f.id: reg.expand(f) for f in reg.families()}
     assert own == {
         "food": ("menu_link", "order_link"),
-        "appointments": ("booking_link", "services_shown", "staff_shown"),
+        "appointments": ("booking_link", "services_shown"),
         "home_services": ("areas_shown", "callout_hours"),
         "retail": ("catalogue_link",),
         "stays_schools": ("enquiry_route",),
@@ -267,20 +271,20 @@ def test_each_family_brings_its_own_checks_and_trades_show_different_numbers():
     counts = {t.key: len(reg.select(f.id, t.key).rule_ids) - core
               for f in reg.families() for t in f.trades}
     assert counts == dict.fromkeys(("restaurant", "cafe", "bakery"), 2) | dict.fromkeys(
-        ("salon", "barber", "spa", "gym", "car_care", "travel"), 3) | {"clinic": 1} | (
+        ("salon", "barber", "spa", "gym", "car_care", "travel"), 2) | {"clinic": 1} | (
         dict.fromkeys(("home_services", "ac_repair", "cleaning", "contractor"), 2)) | (
         dict.fromkeys(("shop", "fashion", "grocery", "electronics", "pharmacy"), 1)) | (
         dict.fromkeys(("hotel", "apartments", "school", "nursery"), 1)) | {
         "online_seller": -4, "freelancer": -4, "wholesale": 2}
 
 
-def test_a_clinic_is_never_asked_to_change_its_services_or_staff_text():
+def test_a_clinic_is_never_asked_to_change_its_services_text():
     reg = engine.PACKS
     clinic = reg.select("appointments", "clinic")
-    assert {"services_shown", "staff_shown"}.isdisjoint(clinic.rule_ids)
+    assert "services_shown" not in clinic.rule_ids
     assert "booking_link" in clinic.rule_ids
     for key in ("salon", "barber"):
-        assert {"services_shown", "staff_shown"} <= set(reg.select("appointments", key).rule_ids)
+        assert "services_shown" in reg.select("appointments", key).rule_ids
     # no family check, of any trade with the health overlay, is about text it guards
     guarded = set(reg.by_id["health"].never_edit)
     for family, trade in (("appointments", "clinic"), ("retail", "pharmacy")):

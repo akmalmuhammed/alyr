@@ -347,11 +347,11 @@ THANKS = "Thank you for your visit. We are glad it went well."
 # lacks one of the shop's own things, and at the last stage none does.
 PAGES_LACK: dict[str, tuple[int, frozenset[str]]] = {
     "sadd": (2, frozenset({"booking", "order"})),
-    "industrial": (1, frozenset({"services", "staff"})),
+    "industrial": (1, frozenset({"services"})),
     "lusail": (2, frozenset({"areas"})),
     "wakra": (1, frozenset({"menu", "delivery"})),
 }
-PAGES_HOLD = frozenset({"booking", "order", "services", "staff", "areas", "menu", "delivery"})
+PAGES_HOLD = frozenset({"booking", "order", "services", "areas", "menu", "delivery"})
 
 
 def _pages(key: str, stage: int) -> SitePages:

@@ -110,7 +110,7 @@ class SitePages:
     text: str = field(default="", repr=False)
     # The sample business only. Its made-up site cannot link to the page of the shop it is shown
     # on, nor name that shop's services, so it says which of the shop's own things it stands for
-    # showing ("booking", "order", "services", "staff", "areas"). None for every real site.
+    # showing ("booking", "order", "services", "areas"). None for every real site.
     stands_for: frozenset[str] | None = None
 
     @property

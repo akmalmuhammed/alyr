@@ -86,7 +86,7 @@ def test_a_business_starts_with_the_pack_of_its_type_and_no_type_means_the_core(
     set_type(shop, "salon")
     answer = shop.owner.get(f"{BASE}/pack").json()
     assert (answer["family"], answer["trade"], answer["chosen"]) == ("appointments", "salon", False)
-    assert answer["business_type"] == "salon" and answer["checks"] == CORE + 3
+    assert answer["business_type"] == "salon" and answer["checks"] == CORE + 2
     assert [p["id"] for p in answer["packs"]] == ["core", "appointments"]
     set_type(shop, "clinic")
     clinic = shop.admin.get(f"{BASE}/pack").json()

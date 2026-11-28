@@ -1,10 +1,10 @@
 """The checks each family of business has of its own (Discovery 2.0, plan item 1.4).
 
 The core asks what every business is asked; a family asks what its own customers look for: a menu
-and an order link (food), a booking link with the services and the people (appointments), where it
-goes and when (home services), a catalogue (retail), a way to enquire (stays, schools, online), and
-delivery or returns information (online). Which family has which is data (`data.py`); this file is
-what each check looks at.
+and an order link (food), a booking link with the services (appointments), where it goes and when
+(home services), a catalogue (retail), a way to enquire (stays, schools, online), and delivery or
+returns information (online). Which family has which is data (`data.py`); this file is what each
+check looks at.
 
 * **Evidence, and where it comes from.** What the business's own website shows: its pages as
   `connectors/website.py` looked at them (`PlaceSnapshot.pages`), or, for hours, a phone number or a
@@ -19,7 +19,7 @@ what each check looks at.
 * **One problem, one finding.** A missing link to the shop's own page is the order link's or the
   booking link's finding; hours that differ between Google and the website are `hours_conflict`'s.
 * **The owner's step.** Every one of these is the owner's: ALYR does not write to a website
-  (DECISIONS #8, #370), so none of them has a proposal.
+  (DECISIONS 8, PR 370), so none of them has a proposal.
 
 Words: `words_family.py`.
 """
@@ -56,13 +56,12 @@ MIN_NAMES = 2
 @dataclass(frozen=True)
 class FamilyFacts:
     """What the family checks set the website against. `None`: the shop does not have it in ALYR.
-    Names are the shop's own (services, people who take bookings, delivery areas), never a
-    customer's; they are looked for and counted, and no evidence quotes one."""
+    Names are the shop's own (services, delivery areas), never a person's: a customer's or a team
+    member's is not read. They are looked for and counted, and no evidence quotes one."""
 
     booking_page: str | None = None  # a page with at least one service on it
     order_page: str | None = None  # a page with at least one item on it
     services: tuple[tuple[str, str], ...] | None = None
-    staff: tuple[tuple[str, str], ...] | None = None
     areas: tuple[tuple[str, str], ...] | None = None
 
 
@@ -73,13 +72,10 @@ async def _names(conn: asyncpg.Connection, sql: str) -> tuple[tuple[str, str], .
 async def family_facts(conn: asyncpg.Connection, fp: firstparty.FirstPartyFacts) -> FamilyFacts:
     """Read in the business's own connection (row-level security on every table here), after
     `first_party_facts`, whose links say which of the shop's ALYR pages exist."""
-    services = staff = areas = order_page = None
+    services = areas = order_page = None
     if fp.links.booking:
         services = await _names(
             conn, "select name, name_ar from services where active order by sort, created_at")
-        staff = await _names(
-            conn, "select name, name_ar from booking_resources where active and kind = 'person' "
-            "order by sort, created_at")
     if fp.links.order:
         if await conn.fetchval("select exists (select 1 from items where status = 'live')"):
             order_page = fp.links.order
@@ -91,8 +87,7 @@ async def family_facts(conn: asyncpg.Connection, fp: firstparty.FirstPartyFacts)
                 conn, "select name, name_ar from delivery_zones where archived_at is null "
                 "order by sort, created_at")
     return FamilyFacts(
-        fp.links.booking if services else None, order_page, services or None, staff or None,
-        areas or None,
+        fp.links.booking if services else None, order_page, services or None, areas or None,
     )
 
 
@@ -274,7 +269,6 @@ FAMILY_RULES: tuple[Rule, ...] = tuple(
         ("order_link", "medium", 2, _order_link),
         ("booking_link", "medium", 2, _booking_link),
         ("services_shown", "low", 1, _names_shown("services")),
-        ("staff_shown", "low", 1, _names_shown("staff")),
         ("areas_shown", "low", 1, _names_shown("areas")),
         ("callout_hours", "medium", 2, _callout_hours),
         ("catalogue_link", "medium", 1, _catalogue_link),

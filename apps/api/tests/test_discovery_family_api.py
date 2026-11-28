@@ -10,9 +10,9 @@ from dataclasses import replace
 import pytest
 
 from alyr.db import Database
-from alyr.modules.discovery import connectors, engine, firstparty
+from alyr.modules.discovery import connectors, engine, firstparty, packs
 from alyr.modules.discovery.connectors import Listing, PlaceSnapshot, SampleConnector, Snapshot
-from alyr.modules.discovery.packs import family_rules
+from alyr.modules.discovery.packs import data, family_rules
 from alyr.modules.discovery.packs.family_rules import FamilyFacts
 from alyr.modules.discovery.site_pages import SitePages
 from conftest import APP_DSN
@@ -24,8 +24,8 @@ BASE = "/api/discovery"
 
 
 def stock(tenant, *, bookings=True, orders=True):
-    """A shop's own things: two services, two people and a room, two items, two delivery areas, with
-    one of each that must not count (off, a place, hidden, archived)."""
+    """A shop's own things: two services, an item, two delivery areas, with one of each that must
+    not count (off, hidden, archived)."""
     def add(sql, *args):
         owner_sql(sql, tenant, *args)
 
@@ -34,10 +34,6 @@ def stock(tenant, *, bookings=True, orders=True):
                                  ("Old service", "", False)):
             add("insert into services (tenant_id, name, name_ar, duration_minutes, active) "
                 "values ($1, $2, $3, 30, $4)", name, ar, active)
-        for name, kind, active in (("Sameer Khalil", "person", True), ("Ramy", "person", True),
-                                   ("Chair 1", "place", True), ("Gone", "person", False)):
-            add("insert into booking_resources (tenant_id, name, kind, active) "
-                "values ($1, $2, $3, $4)", name, kind, active)
     if orders:
         add("insert into items (tenant_id, name, price, status) values ($1, 'Karak', 500, 'live')")
         add("insert into items (tenant_id, name, price, status) values ($1, 'Old', 500, 'hidden')")
@@ -74,7 +70,6 @@ def test_the_family_facts_are_the_shop_s_own_and_only_what_is_on():
     got = read(tenant)
     assert got.booking_page == f"{WEB}/b/{slug}" and got.order_page == f"{WEB}/s/{slug}"
     assert set(got.services) == {("Classic haircut", "قص شعر"), ("Beard trim", "")}
-    assert {n for n, _ in got.staff} == {"Sameer Khalil", "Ramy"}  # no room, no one who left
     assert {n for n, _ in got.areas} == {"West Bay", "Lusail"}
 
 
@@ -162,11 +157,10 @@ def test_the_sample_shows_the_appointments_checks_and_they_are_fixed_by_the_last
     """West Bay, Al Wakra, Lusail, Al Sadd, Industrial Area."""
     pack(shop, "appointments", "car_care")
     run_check_up(shop.owner)
-    assert states(shop) == {"booking_link": [P, P, P, F, P], "services_shown": [P, P, P, P, F],
-                            "staff_shown": [P, P, P, P, F]}
+    assert states(shop) == {"booking_link": [P, P, P, F, P], "services_shown": [P, P, P, P, F]}
     block = shop.owner.get(f"{BASE}/overview").json()["checks"]["by_pack"][1]
-    assert block == {"id": "appointments", "kind": "family", "matched": 12, "measured": 15,
-                     "total": 15, "not_measured": 0}
+    assert block == {"id": "appointments", "kind": "family", "matched": 8, "measured": 10,
+                     "total": 10, "not_measured": 0}
     for _ in range(3):
         run_check_up(shop.owner)
     assert {s for each in states(shop).values() for s in each} == {P}
@@ -233,7 +227,7 @@ def test_the_core_of_a_sample_business_is_what_it_was_before_the_families(
     assert {p: again["score_parts"][p] for p in core} == core
     assert sorted(w for w in last_checks(other) if w[0] not in family_rules.RULE_BY_ID) == (
         sorted(plain))
-    # 8 of 10, and of the family's 5 x (2 + 1 + 1) = 20: 2 + 1 + 1 missing: 24 of 30
+    # 8 of 10, and of the family's 5 x (2 + 1) = 15, 2 + 1 missing: 20 of 25
     assert again["score_parts"]["website"]["value"] == 80
 
 
@@ -247,7 +241,7 @@ def test_every_role_sees_the_family_s_checks_in_its_group_and_no_other_family_s(
         for lang in ("en", "ar"):
             answer = client.get(f"{BASE}/checks", params={"lang": lang}).json()
             family = {r["id"]: r for r in answer["rules"] if r["pack"] == "appointments"}
-            assert set(family) == {"booking_link", "services_shown", "staff_shown"}
+            assert set(family) == {"booking_link", "services_shown"}
             assert all(r["label"] and not r["first_party"] for r in family.values())
             assert "menu_link" not in {r["id"] for r in answer["rules"]}
             for row in answer["places"]:
@@ -278,13 +272,84 @@ def test_changing_the_family_sets_its_differences_aside(shop):
     assert by_rule(findings(shop.owner, "skipped"))["booking_link"]
 
 
+def asks_of(shop, rule_ids) -> list[dict]:
+    return [dict(r) for r in owner_sql(
+        "select p.id, p.status, p.expire_reason, p.closed_at, f.rule_id from discovery_proposals p "
+        "join discovery_findings f on f.id = p.finding_id "
+        "where p.tenant_id = $1 and f.rule_id = any($2)", shop.tenant_id, list(rule_ids))]
+
+
+def test_a_check_up_sets_aside_the_findings_of_checks_the_pack_no_longer_runs(shop, monkeypatch):
+    """The online seller case: its pack used to ask for a Google listing; a release takes that out,
+    and nobody touches the pack. The next check-up sets the open findings aside, closes their open
+    asks with the same reason as a changed pack, and Proof's proposal says why."""
+    gone = ("listing_missing", "listing_unclaimed", "hours_missing", "category_missing",
+            "photos_few")
+    with monkeypatch.context() as before:
+        old = [p | {"skip": ["website_location_missing"]} if p["id"] == "online_seller" else p
+               for p in data.PACKS]
+        before.setattr(engine, "PACKS", packs.Registry.from_data(
+            old, [r.id for r in engine.ALL_RULES], [r.id for r in engine.FIRSTPARTY_RULES]))
+        pack(shop, "online_only", "online_seller")
+        run_check_up(shop.owner)
+        assert set(gone) <= set(by_rule(findings(shop.owner)))
+    waiting = [a for a in asks_of(shop, gone) if a["status"] == "proposed"]
+    others = [a for a in asks_of(shop, ("hours_conflict", "phone_conflict", "name_conflict"))
+              if a["status"] == "proposed"]
+    assert {a["rule_id"] for a in waiting} == {"hours_missing", "category_missing"} and others
+    # one the owner marked done keeps its own state
+    done = by_rule(findings(shop.owner))["photos_few"][0]
+    shop.owner.post(f"{BASE}/findings/{done['id']}/status", json={"status": "owner_done"})
+
+    run = run_check_up(shop.owner)
+    assert not set(by_rule(findings(shop.owner))) & set(gone)
+    aside = by_rule(findings(shop.owner, "skipped"))
+    assert set(aside) == set(gone) - {"photos_few"}
+    assert by_rule(findings(shop.owner, "owner_done"))["photos_few"]
+    closed = {a["id"]: a for a in asks_of(shop, gone)}
+    for ask in waiting:
+        now = closed[ask["id"]]
+        assert (now["status"], now["expire_reason"]) == ("expired", "finding_skipped")
+        assert now["closed_at"] is not None
+        for lang, word in (("en", "The item was set aside. Nothing was applied."),
+                           ("ar", "أُجّل البند. لم يُطبَّق شيء.")):
+            seen = shop.owner.get(f"{BASE}/proposals/{ask['id']}", params={"lang": lang}).json()
+            assert word in json.dumps(seen, ensure_ascii=False)
+    step = next(s for s in run["steps"] if s["tool"] == "findings.save")
+    n = sum(len(v) for v in aside.values())
+    assert step["summary"].endswith(
+        f"Set aside {n}: this business is not checked for them any more.")
+    # the same receipt as changing the pack, and a second check-up finds nothing to set aside
+    again = run_check_up(shop.owner)
+    step = next(s for s in again["steps"] if s["tool"] == "findings.save")
+    assert "Set aside" not in step["summary"]
+
+
+def test_a_check_up_sets_nothing_aside_while_the_pack_runs_every_check(shop):
+    run_check_up(shop.owner)
+    before = len(findings(shop.owner))
+    run = run_check_up(shop.owner)
+    assert before and findings(shop.owner, "skipped") == []
+    assert all("Set aside" not in s["summary"] for s in run["steps"])
+
+
+def test_setting_aside_touches_one_business_only(client_factory, monkeypatch, shop):
+    other = discovery_shop(client_factory, monkeypatch)
+    turn_on_sample(other)
+    run_check_up(other.owner)
+    kept = len(findings(other.owner))
+    pack(shop, "online_only", "online_seller")
+    run_check_up(shop.owner)
+    assert len(findings(other.owner)) == kept and findings(other.owner, "skipped") == []
+
+
 def test_the_packs_answer_says_how_many_checks_each_trade_has(shop):
     core = len(engine.PACKS.select(None).rule_ids)
     for client in (shop.owner, shop.admin, shop.agent):
         items = {p["id"]: p for p in client.get(f"{BASE}/packs").json()["items"]}
         of = {t["key"]: t["checks"] for p in items.values() for t in p["trades"]}
         assert (of["bakery"], of["salon"], of["clinic"], of["shop"], of["online_seller"]) == (
-            core + 2, core + 3, core + 1, core + 1, core - 4)
+            core + 2, core + 2, core + 1, core + 1, core - 4)
         assert (items["food"]["checks"], items["food"]["total_checks"]) == (2, core + 2)
 
 

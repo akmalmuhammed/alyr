@@ -15,7 +15,6 @@ from alyr.core.words import Noun, counted
 PAGES: Noun = (("page", "pages"), ("صفحة واحدة", "صفحتين", "صفحات", "صفحة"))
 # What the names are, in English for `counted()`; the Arabic sentence gives the count after a colon.
 SERVICES: Noun = (("service name", "service names"), ("اسم", "اسمان", "أسماء", "اسماً"))
-STAFF: Noun = (("team member's name", "team members' names"), ("اسم", "اسمان", "أسماء", "اسماً"))
 AREAS: Noun = (("area name", "area names"), ("اسم", "اسمان", "أسماء", "اسماً"))
 
 _NOTHING = (
@@ -110,30 +109,6 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "The owner, or the person who looks after the website, lists the services by the names "
             "customers book them by.",
             "يذكر المالك، أو من يتولى الموقع الإلكتروني، الخدمات بالأسماء التي يحجزها بها العملاء.",
-        ),
-    },
-    "staff_shown": {
-        "title": (
-            "The website names none of the team that takes bookings",
-            "لا يذكر الموقع الإلكتروني أحداً من الفريق الذي يستقبل الحجوزات",
-        ),
-        "rule": (
-            "every page of the website was looked at, and no name of a person who takes bookings "
-            "is written there as it is in ALYR",
-            "شمل الفحص كل صفحات الموقع الإلكتروني، ولم يظهر فيها اسم أي شخص يستقبل الحجوزات كما "
-            "هو مكتوب في ALYR",
-        ),
-        "why": (
-            "Customers often ask for a person by name. The booking page shows the team; the "
-            "website does not.",
-            "كثيراً ما يطلب العملاء شخصاً باسمه. صفحة الحجز تعرض الفريق، والموقع الإلكتروني لا "
-            "يعرضه.",
-        ),
-        "what_happens": _NOTHING,
-        "what_is_needed": (
-            "If the team agrees to be named, the owner, or the person who looks after the website, "
-            "adds their names.",
-            "إذا وافق أفراد الفريق على ذكر أسمائهم، يضيفها المالك أو من يتولى الموقع الإلكتروني.",
         ),
     },
     "areas_shown": {
@@ -252,7 +227,6 @@ LABELS: dict[str, tuple[str, str]] = {
     "fam_order_link": ("Link to the order page", "رابط صفحة الطلب"),
     "fam_booking_link": ("Link to the booking page", "رابط صفحة الحجز"),
     "fam_services_shown": ("Service names on the website", "أسماء الخدمات في الموقع الإلكتروني"),
-    "fam_staff_shown": ("Team names on the website", "أسماء الفريق في الموقع الإلكتروني"),
     "fam_areas_shown": ("Area names on the website", "أسماء المناطق في الموقع الإلكتروني"),
     "fam_catalogue_link": ("Link to a catalogue or price list", "رابط كتالوج أو قائمة أسعار"),
     "fam_enquiry_route": ("A way to enquire", "وسيلة للاستفسار"),
@@ -285,7 +259,6 @@ CHECK_NAMES: dict[str, tuple[str, str]] = {
     "order_link": ("Order link", "رابط الطلب"),
     "booking_link": ("Booking link", "رابط الحجز"),
     "services_shown": ("Services named", "الخدمات مذكورة"),
-    "staff_shown": ("Team named", "الفريق مذكور"),
     "areas_shown": ("Areas named", "المناطق مذكورة"),
     "callout_hours": ("Call-out hours shown", "ساعات الزيارة مذكورة"),
     "catalogue_link": ("Catalogue or price list", "كتالوج أو قائمة أسعار"),
@@ -322,8 +295,6 @@ SUBJECTS: dict[str, tuple[str, str]] = {
         "Your services in ALYR against your website",
         "خدماتك في ALYR مقارنةً بموقعك الإلكتروني",
     ),
-    "staff_shown": (
-        "Your team in ALYR against your website", "فريقك في ALYR مقارنةً بموقعك الإلكتروني"),
     "areas_shown": (
         "Your areas in ALYR against your website", "مناطقك في ALYR مقارنةً بموقعك الإلكتروني"),
     "callout_hours": (
@@ -356,10 +327,6 @@ PASSES: dict[str, tuple[str, str]] = {
     "services_shown": (
         "Your website names services you have in ALYR.",
         "موقعك الإلكتروني يذكر خدمات مسجلة لديك في ALYR.",
-    ),
-    "staff_shown": (
-        "Your website names people who take bookings in ALYR.",
-        "موقعك الإلكتروني يذكر أشخاصاً يستقبلون الحجوزات في ALYR.",
     ),
     "areas_shown": (
         "Your website names areas you set in ALYR.",
@@ -398,10 +365,6 @@ DIFFERS: dict[str, tuple[str, str]] = {
         "Your website names none of your services as they are in ALYR.",
         "موقعك الإلكتروني لا يذكر أياً من خدماتك كما هي في ALYR.",
     ),
-    "staff_shown": (
-        "Your website names none of the people who take bookings in ALYR.",
-        "موقعك الإلكتروني لا يذكر أحداً ممن يستقبلون الحجوزات في ALYR.",
-    ),
     "areas_shown": (
         "Your website names none of the areas you set in ALYR.",
         "موقعك الإلكتروني لا يذكر أياً من المناطق التي حددتها في ALYR.",
@@ -433,12 +396,6 @@ NAMES_LOOKED: dict[str, tuple[str, str, Noun]] = {
         "شمل الفحص {pages} من موقعك الإلكتروني، ولم يظهر هناك أي من أسماء خدماتك في ALYR. عدد "
         "الأسماء التي بُحث عنها: {n}.",
         SERVICES),
-    "staff_shown": (
-        "ALYR looked for {names} on {pages} of your website, as they are written in ALYR, and "
-        "found none.",
-        "شمل الفحص {pages} من موقعك الإلكتروني، ولم يظهر هناك أي من أسماء فريقك في ALYR. عدد "
-        "الأسماء التي بُحث عنها: {n}.",
-        STAFF),
     "areas_shown": (
         "ALYR looked for {names} on {pages} of your website, as they are written in ALYR, and "
         "found none.",

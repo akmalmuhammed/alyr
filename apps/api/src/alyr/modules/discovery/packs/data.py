@@ -94,7 +94,7 @@ PACKS: tuple[dict, ...] = (
             _trade("clinic", "Clinic", "عيادة", "health"),
             _trade("travel", "Travel and documents", "سفر ومعاملات"),
         ],
-        "rules": ["booking_link", "services_shown", "staff_shown"],
+        "rules": ["booking_link", "services_shown"],
         "overlays": [],
     },
     {
@@ -166,9 +166,9 @@ PACKS: tuple[dict, ...] = (
         "trades": [],
         "rules": [],
         "overlays": [],
-        # A finding that asks for the services or the people to be written on the website is a
-        # request for such text too, so a clinic is never asked.
-        "skip": ["services_shown", "staff_shown"],
+        # A finding that asks for the services to be written on the website is a request for such
+        # text too, so a clinic is never asked.
+        "skip": ["services_shown"],
         "never_edit": ["services", "offers"],
     },
     {

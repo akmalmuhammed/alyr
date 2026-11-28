@@ -49,7 +49,7 @@ from alyr.modules.discovery.connectors import ConnectorError, Location, RunConte
 from alyr.modules.discovery.connectors import places as places_read
 from alyr.modules.discovery.connectors.manual import STALE_AFTER_DAYS
 from alyr.modules.discovery.errors import DiscoveryError
-from alyr.modules.discovery.packs import family_rules
+from alyr.modules.discovery.packs import family_rules, set_aside
 from alyr.modules.discovery.packs import store as pack_store
 from alyr.modules.discovery.words import ERRORS, STEP_SUMMARIES
 
@@ -453,13 +453,16 @@ async def _carry_out(db, tenant_id, run, log_, get_connector) -> None:
     log_.guard("findings.save")
     started = clock()
     async with db.tenant(tenant_id) as conn:
+        # First what the business is not checked against any more: nothing looks at it again.
+        aside = await set_aside.left_out(conn, selection.rule_ids)
         new, kept, closed = await _save_findings(
             conn, run["id"], outcomes, snapshot, locations, writes, by_hand
         )
         await log_.add(
             conn,
             "findings.save",
-            _summary("findings.save", new=new, kept=kept, closed=closed),
+            _summary("findings.save", new=new, kept=kept, closed=closed)
+            + (" " + _summary("findings.aside", n=aside) if aside else ""),
             started,
         )
 
