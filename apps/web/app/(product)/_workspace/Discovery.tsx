@@ -59,7 +59,7 @@ export function Discovery({ lang, canManage }: { lang: Lang; canManage: boolean 
       <header className="sh-head dv-head">
         <span className="sh-eyebrow">{t.title}</span>
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
-        <Link className="dv-link" href="/app/discovery?ui=2">{T4[lang].newView}</Link>
+        <Link className="dv-link dv-newview" href="/app/discovery?ui=2">{T4[lang].newView}</Link>
         {view === "home" && <p>{t.sub}</p>}
       </header>
 
