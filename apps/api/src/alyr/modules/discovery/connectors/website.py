@@ -49,7 +49,7 @@ from lxml import etree
 from protego import Protego
 
 from alyr.modules.connect import ssrf
-from alyr.modules.discovery.connectors import site_pages
+from alyr.modules.discovery import site_pages
 from alyr.modules.discovery.connectors.base import (
     DAYS,
     Hours,

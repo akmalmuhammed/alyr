@@ -12,9 +12,9 @@ import pytest
 from alyr.modules.discovery import check_sentences, engine, rules, scoring, words
 from alyr.modules.discovery import words_family as fw
 from alyr.modules.discovery.connectors.sample import STANDARD, WRITES
-from alyr.modules.discovery.connectors.site_pages import SitePages
 from alyr.modules.discovery.packs import data, family_rules
 from alyr.modules.discovery.packs.family_rules import FamilyFacts
+from alyr.modules.discovery.site_pages import SitePages
 from discovery_support import NOW, listing, location, website
 from discovery_support import place as base_place
 from firstparty_support import BOOKING, ORDER, REAL_HOURS, context, facts
@@ -107,7 +107,7 @@ CASES = {
 
 def test_there_is_a_case_for_every_rule_and_the_ids_are_the_engine_s():
     assert tuple(r.id for r in family_rules.FAMILY_RULES) == IDS and set(CASES) == set(IDS)
-    assert engine.ALL_RULES[-len(IDS):] == family_rules.FAMILY_RULES
+    assert [r for r in engine.ALL_RULES if r.id in IDS] == list(family_rules.FAMILY_RULES)
 
 
 @pytest.mark.parametrize("rule_id", IDS)

@@ -1,4 +1,4 @@
-"""What a page of a business's own website shows the family checks (`connectors/site_pages.py`), on
+"""What a page of a business's own website shows the family checks (`site_pages.py`), on
 saved pages served by a fake transport through the real reader (`website.py`): the kinds of link in
 English and Arabic, ways to enquire, a link that does not open, whether the whole site was looked
 at, and that a hand-recorded round keeps its word beside it. No real call is made (`no_network`)."""

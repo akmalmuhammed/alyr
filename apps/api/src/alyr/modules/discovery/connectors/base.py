@@ -16,7 +16,7 @@ from typing import Protocol, runtime_checkable
 from uuid import UUID
 
 from alyr.modules.discovery import normalize
-from alyr.modules.discovery.connectors.site_pages import SitePages
+from alyr.modules.discovery.site_pages import SitePages
 
 # The sources whose text is Google's (a snapshot's `source`, a stored review's `source`, an
 # evidence item's `source`, a proposal's `connector_kind`). Google allows a place ID to be kept;

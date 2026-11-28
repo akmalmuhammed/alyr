@@ -12,9 +12,9 @@ import pytest
 from alyr.db import Database
 from alyr.modules.discovery import connectors, engine, firstparty
 from alyr.modules.discovery.connectors import Listing, PlaceSnapshot, SampleConnector, Snapshot
-from alyr.modules.discovery.connectors.site_pages import SitePages
 from alyr.modules.discovery.packs import family_rules
 from alyr.modules.discovery.packs.family_rules import FamilyFacts
+from alyr.modules.discovery.site_pages import SitePages
 from conftest import APP_DSN
 from discovery_support import by_rule, discovery_shop, findings, run_check_up, turn_on_sample
 from test_consent import owner_sql

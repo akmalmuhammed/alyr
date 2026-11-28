@@ -30,7 +30,6 @@ from dataclasses import dataclass, replace
 import asyncpg
 
 from alyr.modules.discovery import firstparty
-from alyr.modules.discovery.connectors.site_pages import SitePages
 from alyr.modules.discovery.rules import (
     FAIL,
     NOT_MEASURED,
@@ -42,6 +41,7 @@ from alyr.modules.discovery.rules import (
     hours_text,
     open_days,
 )
+from alyr.modules.discovery.site_pages import SitePages
 
 log = logging.getLogger("alyr.discovery")
 
