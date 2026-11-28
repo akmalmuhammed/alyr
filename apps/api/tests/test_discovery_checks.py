@@ -7,7 +7,7 @@ from uuid import UUID
 
 import pytest
 
-from alyr.modules.discovery import rules, scoring
+from alyr.modules.discovery import engine, rules, scoring
 from discovery_support import discovery_shop, findings, run_check_up, turn_on_sample
 from test_consent import owner_sql
 
