@@ -620,9 +620,12 @@ def _phone_value(label: str, value: str) -> str:
     return format_number(value)
 
 
-# ALYR's own records, pages and calendar: a check-up of a source staff recorded by hand reads them
-# too, and nobody looked at a public page for them, so they never carry that look's date.
-OWN_WHERE = frozenset({"business", "alyr_records", "alyr_pages", "alyr_calendar"})
+def _own(where: str) -> bool:
+    """ALYR's own records, pages and calendar: a check-up of a source staff recorded by hand reads
+    them too, and nobody looked at a public page for them, so they never carry that look's date."""
+    from alyr.modules.discovery import words_firstparty
+
+    return where == "business" or where in words_firstparty.WHERE
 
 
 def evidence_view(item: dict, lang: str) -> dict:
@@ -634,7 +637,7 @@ def evidence_view(item: dict, lang: str) -> dict:
     elif item.get("source") == "google":
         # Read live on Google's public listing: Google's terms ask for "Google Maps" beside it.
         where = f"{where} ({pick(places_words.PLACES_NOTE, lang)})"
-    elif item.get("source") == "manual" and item["where"] not in OWN_WHERE:
+    elif item.get("source") == "manual" and not _own(item["where"]):
         # Whose look it was and which day: "Google listing (recorded by ALYR on 20 Nov 2026)".
         where = f"{where} ({pick(MANUAL_NOTE, lang).format(day=date_text(item['seen_at'], lang))})"
     label = pick(LABELS.get(item["label"], (item["label"], item["label"])), lang)
@@ -649,7 +652,7 @@ def evidence_view(item: dict, lang: str) -> dict:
         # A whole sentence when the evidence found nothing; "" otherwise.
         "sentence": sentence,
         "where": where,
-        "seen_at": None if item.get("source") == "manual" and item["where"] in OWN_WHERE
+        "seen_at": None if item.get("source") == "manual" and _own(item["where"])
         else item["seen_at"],
         # A recorded observation is a day, not a moment (its `seen_at` is noon of that day): the
         # screen shows the day in `where` and never a time of day nobody looked.
