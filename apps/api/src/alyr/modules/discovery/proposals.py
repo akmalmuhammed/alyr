@@ -650,6 +650,8 @@ async def build_step(
                                                                     "system"),
         run_id=run["id"],
     )
+    if closed:
+        await promote(conn, now)  # a closed ask makes room for the next
     result.closed = closed
     return result
 

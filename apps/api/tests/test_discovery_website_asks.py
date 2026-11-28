@@ -209,3 +209,14 @@ def test_a_tap_on_an_old_website_ask_in_whatsapp_says_it_is_the_owners_step(
     said = tap(shop, OWNER_PHONE, ask, which)[-1]["body"]
     assert pw.REPLY["owner_step"][lang == "ar"] in said
     assert get(shop.owner, proposal_id)["status"] == "proposed"
+
+
+def test_a_check_up_that_closes_one_opens_the_next_at_once(shop):
+    """Not an hour later, at the sweep: the count on the screen is the same after a reload."""
+    owner_sql("update discovery_proposals set opened_at = null where tenant_id = $1 "
+              "and status = 'proposed'", shop.tenant_id)
+    old_ask(shop)
+    run_check_up(shop.owner)
+    block = shop.owner.get(f"{BASE}/asks").json()
+    waiting = len(block["open_asks"]) + len(block["also_noticed"])
+    assert len(block["open_asks"]) == min(3, waiting)
