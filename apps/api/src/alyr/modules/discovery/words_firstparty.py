@@ -155,16 +155,14 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
         "what_happens": (
             "Nothing changes by itself. ALYR does not guess dates: they come from a calendar ALYR "
             "staff keep and correct when the official date is announced. This item closes once "
-            "you confirm the hours of every place, or the day passes.",
+            "the day arrives.",
             "لا يتغير شيء من تلقاء نفسه. لا تخمّن ALYR التواريخ: تأتي من تقويم يحتفظ به فريق "
-            "ALYR ويصححه حين يُعلن التاريخ الرسمي. يُغلق هذا البند حين تؤكد ساعات كل فرع، أو حين "
-            "يمر اليوم.",
+            "ALYR ويصححه حين يُعلن التاريخ الرسمي. يُغلق هذا البند حين يحل اليوم.",
         ),
         "what_is_needed": (
-            "In Set up, the owner says whether the hours stay the same, and if not, the hours "
-            "for those days.",
-            "يحدد المالك في الإعداد إن كانت الساعات ستبقى كما هي، وإن لم تكن، فالساعات لتلك "
-            "الأيام.",
+            "The owner says whether the hours stay the same, and if not, the hours for those "
+            "days.",
+            "يحدد المالك إن كانت الساعات ستبقى كما هي، وإن لم تكن، فالساعات لتلك الأيام.",
         ),
     },
 }

@@ -23,10 +23,10 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "تطبيق توصيل يُظهر ساعات غير التي أكدتها",
         ),
         "rule": (
-            "the hours the owner recorded from a delivery app in the last 30 days are not the "
-            "hours confirmed in ALYR, or the Google listing shows other hours than both",
-            "الساعات التي سجّلها المالك من تطبيق توصيل خلال آخر 30 يوماً ليست الساعات المؤكدة في "
-            "ALYR، أو تُظهر صفحة Google ساعات غيرهما",
+            "the hours you recorded from a delivery app in the last 30 days are not the hours "
+            "you confirmed in ALYR, or your Google listing shows other hours than both",
+            "الساعات التي سجّلتها من تطبيق توصيل خلال آخر 30 يوماً ليست التي أكدتها في ALYR، أو "
+            "تُظهر صفحتك على Google ساعات غيرهما",
         ),
         "why": (
             "A customer who opens the app sees closed while the kitchen is open, or orders when "
@@ -41,10 +41,10 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "الساعات التي سجّلتها أنت، مع اليوم الذي نظرت فيه.",
         ),
         "what_is_needed": (
-            "The owner types the hours shown here where they differ, then records the app's hours "
-            "again in Set up. The next check-up compares them.",
-            "يكتب المالك الساعات المذكورة هنا حيث تختلف، ثم يسجّل ساعات التطبيق من جديد في "
-            "الإعداد. يقارنها الفحص التالي.",
+            "Type the hours shown here where they differ, then record the app's hours again in "
+            "Set up. The next check-up compares them.",
+            "اكتب الساعات المذكورة هنا حيث تختلف، ثم سجّل ساعات التطبيق من جديد في الإعداد. "
+            "يقارنها الفحص التالي.",
         ),
     },
     "season_hours": {
@@ -71,10 +71,10 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "مما يُعلن رسمياً.",
         ),
         "what_is_needed": (
-            "The owner types the hours shown here on the listing. If they are already set on "
-            "Google as special hours, the owner marks this as done.",
-            "يكتب المالك الساعات المذكورة هنا على الصفحة. وإن كانت مضبوطة على Google ساعاتٍ خاصة "
-            "فيعلّم المالك هذا البند منجزاً.",
+            "Type the hours shown here on your listing. If you already set them on Google as "
+            "special hours, set this item aside.",
+            "اكتب الساعات المذكورة هنا على صفحتك. وإن كنت قد ضبطتها على Google ساعاتٍ خاصة فضع "
+            "هذا البند جانباً.",
         ),
     },
 }

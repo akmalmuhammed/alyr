@@ -66,10 +66,10 @@ async def sweep_shop(
         if not await module_on(conn, KEY):
             return done
         done["expired"] = await proposals.expire_due(conn, now)
-        await gulf_actions.refresh_season_ask(conn, now)  # an announcement, within the hour
         await proposals.promote(conn, now)  # an expired ask makes room for the next
         done["requeued"] = await apply.requeue_lost(conn, now)
         done["scheduled"] = await schedule_if_due(conn, now)
+        await gulf_actions.refresh_season_ask(conn, now)  # an announcement, within the hour
     # The life of each applied change: under review, live (the check about 20 hours after it was
     # applied), not accepted or changed back. Short transactions of its own; it sends nothing (the
     # one result of an ask goes out with the asks, below).
