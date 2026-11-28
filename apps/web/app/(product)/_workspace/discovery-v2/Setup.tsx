@@ -19,11 +19,12 @@ import { Ic } from "./icons";
 import { Kbd, Say } from "./parts";
 import { checksFor, families, type KnownFact } from "./screens";
 import { T3 } from "./copy3";
+import { T4 } from "./copy4";
 
 export type SetupStage = "idle" | "saving" | "queued" | "running" | "done";
 export type Choice = { family: string | null; trade: string | null };
 
-export function Setup({ lang, packs, choice, onChoose, canManage, known, stage, error, onCheckNow, tabs, google, noSource = false, connectHref = null }: {
+export function Setup({ lang, packs, choice, onChoose, canManage, known, stage, error, onCheckNow, tabs, google, note, noSource = false, recorded = false, saveOnly = false, saved = false }: {
   lang: D2Lang;
   packs: Pack[];
   choice: Choice;
@@ -36,9 +37,15 @@ export function Setup({ lang, packs, choice, onChoose, canManage, known, stage, 
   tabs?: ReactNode;
   /** The Google Maps link of each place (`GoogleMapsLink`), when the live read is on. */
   google?: ReactNode;
-  /** Discovery is on and no source is connected: said plainly, with the one next step. */
+  /** Why no check-up starts from here, said plainly, with the one step that works if there is one. */
+  note?: ReactNode;
+  /** No check-up starts from here (no source, or one ALYR records): the button keeps the kind only. */
+  saveOnly?: boolean;
+  saved?: boolean;
+  /** Nothing is connected yet. */
   noSource?: boolean;
-  connectHref?: string | null;
+  /** Recorded by ALYR staff: never called connected. */
+  recorded?: boolean;
 }) {
   const t = T2[lang];
   const fams = families(packs);
@@ -85,17 +92,17 @@ export function Setup({ lang, packs, choice, onChoose, canManage, known, stage, 
         <div className="d2s-ab-sum">
           <b><Say lang={lang}>{selected ? t.barTitle(t.kindLine(selected.title, trade?.title ?? null), t.checksCount(count)) : t.barPick}</Say></b>
           <div className="d2s-ab-as">{t.promises.map((p) => <span key={p}><Ic name="check" size="xs" />{p}</span>)}</div>
-          {error ? <p className="d2s-ab-err" role="alert">{error}</p> : null}
+          {error ? <p className="d2s-ab-err" role="alert">{error}</p> : saved ? <p className="d2s-ab-saved" role="status">{T4[lang].saved}</p> : null}
         </div>
         {selected ? (
           <button className="d2-btn d2-btn-approve d2s-ab-go" type="button" onClick={onCheckNow} disabled={busy} aria-keyshortcuts="Enter">
-            <span>{busy ? t.running : t.checkNow}</span><Kbd>{t.checkNowKey}</Kbd>
+            <span>{saveOnly ? (busy ? T4[lang].saving : T4[lang].save) : busy ? t.running : t.checkNow}</span><Kbd>{t.checkNowKey}</Kbd>
           </button>
         ) : (
-          <button className="d2-btn d2-btn-line" type="button" disabled>{t.checkNow}</button>
+          <button className="d2-btn d2-btn-line" type="button" disabled>{saveOnly ? T4[lang].save : t.checkNow}</button>
         )}
         <span className="d2s-ab-prog" aria-hidden="true"><i data-stage={stage} /></span>
-        <span className="d2-sr" aria-live="polite">{busy ? t.running : ""}</span>
+        <span className="d2-sr" aria-live="polite">{saveOnly ? (busy ? T4[lang].saving : "") : busy ? t.running : ""}</span>
       </div>
     </div>
   ) : null;
@@ -103,25 +110,19 @@ export function Setup({ lang, packs, choice, onChoose, canManage, known, stage, 
   return (
     <ScreenFrame lang={lang} foot={foot} wide>
       {tabs}
-      <ol className="d2s-psteps" aria-label={t.setupSteps}>
+      {saveOnly ? null : <ol className="d2s-psteps" aria-label={t.setupSteps}>
         <li className={stage === "idle" ? "d2s-now" : "d2s-done"} aria-current={stage === "idle" ? "step" : undefined}>
           <span className="d2s-pnode">{stage === "idle" ? "1" : <Ic name="check" size="xs" />}</span><b>{t.stepKind}</b><small>{t.stepKindSub}</small>
         </li>
         <li className={stage === "idle" ? undefined : stage === "done" ? "d2s-done" : "d2s-now"} aria-current={stage !== "idle" && stage !== "done" ? "step" : undefined}>
           <span className="d2s-pnode">{stage === "done" ? <Ic name="check" size="xs" /> : "2"}</span><b>{t.stepFirst}</b><small>{t.stepFirstSub}</small>
         </li>
-      </ol>
+      </ol>}
       <section className="d2-brief d2s-setup-brief">
         <h1 className="d2-display">{t.setupTitle}</h1>
         <p className="d2-sub">{canManage ? t.setupSub : t.setupReadOnly}{sameCount ? <> <Say lang={lang}>{T3[lang].sameCount(sameCount)}</Say></> : null}</p>
       </section>
-      {noSource ? (
-        <div className="d2s-nosource" role="note">
-          <span className="d2s-caution-ic"><Ic name="alert" size="sm" /></span>
-          <div><b>{t.noSourceTitle}</b><p>{t.noSourceBody}</p></div>
-          {connectHref ? <a className="d2-btn d2-btn-line d2-btn-sm" href={connectHref}>{t.noSourceAction}</a> : null}
-        </div>
-      ) : null}
+      {note}
 
       <div className="d2s-families" role="radiogroup" aria-label={t.familyGroup} aria-readonly={!canManage || undefined}>
         {fams.map((f, i) => {
@@ -170,7 +171,7 @@ export function Setup({ lang, packs, choice, onChoose, canManage, known, stage, 
         <header>
           <div>
             <h2 id="d2s-known-title">{t.knownTitle}</h2>
-            <p>{t.knownSub}</p>
+            <p>{noSource ? T4[lang].knownNone : recorded ? T4[lang].knownRecorded : t.knownSub}</p>
           </div>
           {facts.length && from ? <span className="d2s-srcsum"><Say lang={lang}>{t.knownSum(facts.length, from)}</Say></span> : null}
         </header>
@@ -180,7 +181,7 @@ export function Setup({ lang, packs, choice, onChoose, canManage, known, stage, 
               <li key={k.key}>
                 <span className="d2s-lab">{k.label}<span className={`d2s-prov${k.prov === "alyr" ? " d2s-prov-alyr" : ""}`}>
                   {k.prov === "you" ? <span className="d2s-pi"><Ic name="person" size="xs" /></span> : k.prov === "alyr" ? <span className="d2s-pi d2s-pi-alyr"><Mark /></span> : <span className="d2s-pi"><Ic name="globe" size="xs" /></span>}
-                  {k.prov === "you" ? t.provYou : k.prov === "sample" ? t.provSample : k.prov === "alyr" ? t.provAlyr : t.provSource}
+                  {k.prov === "you" ? t.provYou : k.prov === "sample" ? t.provSample : k.prov === "alyr" ? t.provAlyr : recorded ? T4[lang].provRecorded : t.provSource}
                 </span></span>
                 <span className="d2s-val">
                   {k.ltr ? <Val text={k.value} /> : k.value}

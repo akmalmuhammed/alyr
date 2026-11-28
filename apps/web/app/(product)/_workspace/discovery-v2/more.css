@@ -1,0 +1,28 @@
+/* Reviews, Reports and Settings in the new look (agent P5): the classic components' own classes, dressed
+   with this look's tokens. Scoped to `.d2-more`, so the classic page keeps its own dress. */
+.d2-more {
+  --sheet: var(--d2-surface); --ink: var(--d2-ink); --ink-2: var(--d2-ink-2); --lift: var(--d2-shadow-control); --hair: var(--d2-ink-veil); --hair-2: var(--d2-ink-veil-2); --raise: var(--d2-group); --surface: var(--d2-surface); --text: var(--d2-ink); --text-muted: var(--d2-ink-2);
+  margin-block-start: var(--d2-s8); display: grid; gap: var(--d2-s6); font-size: var(--d2-fs-body-sm); line-height: var(--d2-lh-body-sm);
+}
+.d2-more :is(.dv-reviews, .dv-reports, .dv-settings) { display: grid; gap: var(--d2-s6); }
+.d2-more :is(h2, h3) { font-family: inherit; font-weight: var(--d2-wt-strong); text-transform: none; color: var(--d2-ink); }
+.d2-more h2 { font-size: var(--d2-fs-section); line-height: var(--d2-lh-section); letter-spacing: var(--d2-tr-section); }
+.d2-more h3 { font-size: var(--d2-fs-title); line-height: var(--d2-lh-title); letter-spacing: 0; }
+.d2[dir="rtl"] .d2-more :is(h2, h3) { letter-spacing: 0; line-height: 1.5; }
+.d2-more :is(.dv-setsec, .dv-report) { padding: var(--d2-s6); border: 0; border-radius: var(--d2-r-card); background: var(--d2-surface); box-shadow: var(--d2-shadow-card); }
+.d2-more .dv-setsec { display: grid; gap: var(--d2-s4); }
+.d2-more .dv-report { display: grid; gap: var(--d2-s5); }
+.d2-more .dv-summary > div { padding: var(--d2-s5); border: 0; border-radius: var(--d2-r-inner); background: var(--d2-surface); box-shadow: var(--d2-shadow-card); }
+.d2-more .dv-reviewlist { border: 0; border-radius: var(--d2-r-card); background: var(--d2-surface); box-shadow: var(--d2-shadow-card); }
+.d2-more .dv-review { padding: var(--d2-s5) var(--d2-s6); background: transparent; }
+.d2-more .dv-fact > button { display: inline-flex; align-items: center; justify-content: center; min-block-size: var(--d2-control); padding-inline: var(--d2-s4); border: 0; border-radius: var(--d2-r-control); background: var(--d2-surface); color: var(--d2-ink); box-shadow: var(--d2-shadow-control); font-size: var(--d2-fs-btn); font-weight: var(--d2-wt-medium); }
+.d2-more .dv-fact > button:hover:not(:disabled) { box-shadow: var(--d2-shadow-control-hover); }
+.d2-more select { min-block-size: var(--d2-control); padding-inline: var(--d2-s4); border: 0; border-radius: var(--d2-r-control); background: var(--d2-surface); color: var(--d2-ink); box-shadow: var(--d2-shadow-control); font-size: var(--d2-fs-body-sm); }
+.d2-more .ct-chip { padding-inline: var(--d2-s4); border-radius: var(--d2-r-control); }
+.d2-more :is(.dv-slot, .dv-statusline) { padding: var(--d2-s3) var(--d2-s4); border-radius: var(--d2-r-control); }
+.d2-more .dv-mgr { border-radius: var(--d2-r-control); }
+.d2-more .dv-mgr input[type="checkbox"] { inline-size: var(--d2-s5); block-size: var(--d2-s5); }
+.d2-more .sh-pill { display: inline-flex; align-items: center; gap: var(--d2-s1h); block-size: var(--d2-pill); padding-inline: var(--d2-s2h); border-radius: var(--d2-r-pill); background: var(--d2-group); color: var(--d2-ink-2); font-size: var(--d2-fs-small); font-weight: var(--d2-wt-medium); }
+.d2-more .sh-pill.active { background: var(--d2-ok-soft); color: var(--d2-ok-text); }
+.d2-more .sh-pill.wait { background: var(--d2-warn-soft); color: var(--d2-warn-text); }
+.d2-more .empty-note { padding: var(--d2-s6); border: 0; border-radius: var(--d2-r-card); background: var(--d2-group); box-shadow: var(--d2-shadow-group); color: var(--d2-ink-2); }

@@ -5,12 +5,13 @@
 import type { AskView } from "./adapter";
 import type { Finding } from "../discoveryApi";
 import { T, type D2Lang } from "./copy";
+import { T4 } from "./copy4";
 import { Ic } from "./icons";
 import { Hl, Ltr, Say } from "./parts";
 import { emptyBefore } from "./logic";
 import { EvidenceChip } from "./frame";
 
-export function WaitingFan({ lang, asks, owner, startIndex, of, open, onToggle, onApprove, onDecline, onWhy, onSkip, busyId }: {
+export function WaitingFan({ lang, asks, owner, startIndex, of, open, onToggle, onApprove, onDecline, onWhy, onSkip, busyId, alone = false }: {
   lang: D2Lang;
   asks: AskView[];
   owner: Finding[];
@@ -21,8 +22,11 @@ export function WaitingFan({ lang, asks, owner, startIndex, of, open, onToggle, 
   onApprove: (ask: AskView) => void;
   onDecline: (ask: AskView) => void;
   onWhy: (ask: AskView) => void;
-  onSkip: (f: Finding) => void;
+  /** Absent for staff: only the owner or an admin sets a thing aside. */
+  onSkip?: (f: Finding) => void;
   busyId: string | null;
+  /** No ticket is in front of these: they are all that waits, so they are not "more". */
+  alone?: boolean;
 }) {
   const t = T[lang];
   const count = asks.length + owner.length;
@@ -33,7 +37,7 @@ export function WaitingFan({ lang, asks, owner, startIndex, of, open, onToggle, 
   return (
     <>
       <button className="d2-waiting" type="button" aria-expanded={open} aria-controls="d2-fan" onClick={onToggle}>
-        <b><Say lang={lang}>{t.moreWaiting(count)}</Say></b> <span className="d2-waiting-names"><Say lang={lang}>{names}</Say></span>
+        <b><Say lang={lang}>{alone ? T4[lang].waitingAlone(count) : t.moreWaiting(count)}</Say></b> <span className="d2-waiting-names"><Say lang={lang}>{names}</Say></span>
         <span className="d2-chev" aria-hidden="true"><Ic name="down" size="sm" /></span>
       </button>
       <div className="d2-fan" id="d2-fan" hidden={!open}>
@@ -67,7 +71,7 @@ export function WaitingFan({ lang, asks, owner, startIndex, of, open, onToggle, 
               {f.evidence.length ? <div className="d2s-evs">{f.evidence.map((ev, i) => <EvidenceChip key={`${ev.label}-${i}`} ev={ev} lang={lang} />)}</div> : null}
               <div className="d2-t-actions">
                 <span className="d2-small d2-muted d2-grow">{f.what_happens}</span>
-                <button className="d2-btn d2-btn-quiet" type="button" disabled={busyId !== null} onClick={() => onSkip(f)}>{t.notNow}</button>
+                {onSkip ? <button className="d2-btn d2-btn-quiet" type="button" disabled={busyId !== null} onClick={() => onSkip(f)}>{t.notNow}</button> : null}
               </div>
             </div>
             <footer className="d2-t-receipt"><Ic name="person" size="sm" />{t.youDoReceipt}</footer>

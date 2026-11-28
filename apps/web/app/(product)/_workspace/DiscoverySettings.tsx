@@ -14,6 +14,7 @@ import { discovery, FACT_KEYS, type Fact, type FactKey, type Manager, type Place
 import { T, type Lang } from "./discoveryCopy";
 import { formatDay, hoursText, placeName, sayError } from "./discoveryLogic";
 import { Loading, Problem, useLoad, useRecorded } from "./discoveryUi";
+import { formatPhone } from "./orders/logic";
 
 type Push = (text: string, options?: { tone?: "ok" | "bad" | "warn"; undo?: () => void }) => number;
 
@@ -158,7 +159,8 @@ function PlaceFacts({ lang, place, push }: { lang: Lang; place: Place; push: Pus
   const valueOf = (key: FactKey, fact: Fact): string => {
     if (key === "hours") return hoursText(fact.value, lang);
     const v = key === "phone" || key === "whatsapp" ? fact.value.phone : fact.value[key];
-    return typeof v === "string" ? v : "";
+    const said = typeof v === "string" ? v : "";
+    return key === "phone" || key === "whatsapp" ? fact.text || formatPhone(said) : said;
   };
   const sourceOf = (fact: Fact): string => {
     if (fact.default) return t.factDefault;

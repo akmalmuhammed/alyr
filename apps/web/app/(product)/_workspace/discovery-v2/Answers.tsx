@@ -21,7 +21,7 @@ import { answerParas, percentRuns, type AnswersView, type LangTally } from "./sc
 /** The API's sentence with each percent held left to right in its own <bdi> (Arabic keeps «79%» in order). */
 const withPercents = (text: string) => percentRuns(text).map((part, i) => (part.pct ? <Ltr key={i}>{part.text}</Ltr> : <span key={i}>{part.text}</span>));
 
-export function Answers({ lang, view, api, tabs, foot, nextCheckAt = null }: { lang: D2Lang; view: AnswersView; api: AnswersAnswer; tabs: ReactNode; foot?: ReactNode; nextCheckAt?: string | null }) {
+export function Answers({ lang, view, api, tabs, foot, nextCheckAt = null, sample = true }: { lang: D2Lang; view: AnswersView; api: AnswersAnswer; tabs: ReactNode; foot?: ReactNode; nextCheckAt?: string | null; /** The made-up sample business: switched off, a real shop is not told about sample answers. */ sample?: boolean }) {
   const t = T2[lang];
   const langName = (code: string) => (code === "ar" ? t.langAr : t.langEn);
 
@@ -31,7 +31,7 @@ export function Answers({ lang, view, api, tabs, foot, nextCheckAt = null }: { l
       <ScreenFrame lang={lang} foot={foot}>
         {tabs}
         <section className="d2-brief"><h1 className="d2-display">{title}</h1><p className="d2-sub"><Say lang={lang}>{body}</Say></p></section>
-        {api.rule ? <Method lang={lang} api={api} /> : null}
+        {api.rule && (sample || view.state !== "off") ? <Method lang={lang} api={api} /> : null}
       </ScreenFrame>
     );
   }

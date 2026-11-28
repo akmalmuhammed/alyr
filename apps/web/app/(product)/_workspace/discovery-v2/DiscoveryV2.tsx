@@ -1,99 +1,150 @@
 "use client";
 
 // Discovery v2 in the workspace: This week · Checks · Answers · Proof as tabs (a segmented
-// control), and Set up (the kind of business). The page shown is in the address (`?tab=`), so a
-// tab can be linked and opened in a new tab. The tabs' count and ALYR's bar read the overview once.
-// A business that was never checked and whose kind was never chosen opens on Set up (owner and
-// admin); everyone else opens on This week.
+// control), Set up (the kind of business), and Reviews · Reports · Settings beside the tabs. The page
+// shown is in the address, so a tab can be linked and opened in a new tab. The overview is read once
+// here: the tabs' count, ALYR's bar, and the state the business is in (`sourceState.ts`), which every
+// page then says the same way. Before there is anything to show, This week and Checks are that state
+// (`Gate.tsx`). A business that was never checked and whose kind was never chosen opens on Set up
+// (owner and admin, where a check-up can start); everyone else opens on This week.
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { viewHref } from "../discoveryLogic";
+import { discovery } from "../discoveryApi";
+import { sayError } from "../discoveryLogic";
 import { AgentBar } from "./AgentBar";
 import { discovery2 } from "./api2";
 import type { D2Lang } from "./copy";
-import { Tabs, type TabKey } from "./frame";
+import { LoadingScreen, Tabs } from "./frame";
+import { FailedNote, GateScreen, RecordedNote, RunNote } from "./Gate";
 import { LiveAnswers, LiveChecks, LiveProof, LiveSetup } from "./LiveScreens";
 import { LiveThisWeek } from "./LiveThisWeek";
-
-export type PageKey = TabKey | "setup";
-export const PAGE_KEYS: readonly PageKey[] = ["week", "checks", "answers", "proof", "setup"];
-export const readPage = (value: string | null | undefined): PageKey | null => (PAGE_KEYS as readonly string[]).includes(value ?? "") ? (value as PageKey) : null;
+import { MoreNav, MoreScreen } from "./MoreScreens";
+import { T4 } from "./copy4";
+import { MORE_KEYS, opensOnSetup, sourceStateOf, type Address, type MoreKey, type PageKey, type SourceState } from "./sourceState";
+import { useCheckUp } from "./useCheckUp";
 
 /** The address of a page of Discovery v2. This week is the plain section address. */
 export const pageHref = (page: PageKey) => (page === "week" ? "/app/discovery" : `/app/discovery?tab=${page}`);
-/** The classic screens, until they have a v2 (`ui=1` opens them in the classic look). */
-const classic = (href: string) => `${href}${href.includes("?") ? "&" : "?"}ui=1`;
 
-export function DiscoveryV2({ lang, page, go, canManage, onSearch }: {
+export function DiscoveryV2({ lang, address, go, canManage, onSearch }: {
   lang: D2Lang;
-  /** Null: no `?tab=` in the address; the page is worked out once the overview is read. */
-  page: PageKey | null;
+  /** `page` is null when the address names none: it is worked out once the overview is read. */
+  address: Address;
   go: (page: PageKey) => void;
   canManage: boolean;
   onSearch?: () => void;
 }) {
+  const { page, askId, edit } = address;
   const [waiting, setWaiting] = useState(0);
   const [nextCheckAt, setNextCheckAt] = useState<string | null>(null);
   const [hasRun, setHasRun] = useState(true);
-  const [first, setFirst] = useState<PageKey | null>(null);
+  const [source, setSource] = useState<SourceState | null>(null);
+  const [ready, setReady] = useState(false);
+  const [turningOn, setTurningOn] = useState(false);
+  const [turnOnError, setTurnOnError] = useState("");
 
-  // The tab's count and the bar on the other pages: read again after a decision there (Undo on Proof).
-  const recount = useCallback(async () => {
-    try { const plus = await discovery2.overview(lang); setWaiting(plus.asks ? plus.asks.open.length : plus.overview.proposals?.waiting ?? 0); } catch { /* the count stays */ }
+  // Read again after a decision or a check-up: the count, the bar and the state are the API's.
+  const recount = useCallback(async (): Promise<SourceState | null> => {
+    try {
+      const plus = await discovery2.overview(lang);
+      const state = sourceStateOf(plus.overview);
+      // The open asks (at most three, the loop), not every proposal waiting behind them.
+      // A source ALYR recorded asks nothing.
+      setWaiting(state.recorded ? 0 : plus.asks ? plus.asks.open.length : plus.overview.proposals?.waiting ?? 0);
+      setNextCheckAt(state.recorded ? null : plus.asks?.nextCheckAt ?? null);
+      setHasRun(plus.overview.has_run);
+      setSource(state);
+      return state;
+    } catch { return null; /* the page itself says what went wrong */ }
   }, [lang]);
+  const refresh = useCallback(async () => { await recount(); }, [recount]);
+  const checkup = useCheckUp(lang, source?.running ?? null, refresh);
+
+  /** Set up first, once, for a business never checked whose kind was never chosen. */
+  const maybeSetup = useCallback(async (state: SourceState | null, ran: boolean) => {
+    if (!state || !opensOnSetup(state, canManage, ran)) return false;
+    const mine = await discovery2.pack(lang).catch(() => null);
+    return !!mine && !mine.chosen;
+  }, [canManage, lang]);
 
   useEffect(() => {
     let live = true;
     (async () => {
-      try {
-        const plus = await discovery2.overview(lang);
-        if (!live) return;
-        // The open asks (at most three, the loop), not every proposal waiting behind them.
-        setWaiting(plus.asks ? plus.asks.open.length : plus.overview.proposals?.waiting ?? 0);
-        setNextCheckAt(plus.asks?.nextCheckAt ?? null);
-        setHasRun(plus.overview.has_run);
-        if (canManage && !plus.overview.has_run && page === null) {
-          const mine = await discovery2.pack(lang).catch(() => null);
-          // Opens on Set up once, through the address, so the tabs work as usual afterwards.
-          if (live && mine && !mine.chosen) { go("setup"); return; }
-        }
-        if (live) setFirst("week");
-      } catch {
-        if (live) setFirst("week");
+      const state = await recount();
+      if (!live) return;
+      if (page === null && state && state.gate === "noRun" && !state.failed && !state.running && await maybeSetup(state, false)) {
+        // Opens on Set up once, through the address, so the tabs work as usual afterwards.
+        if (live) { setReady(true); go("setup"); }
+        return;
       }
+      if (live) setReady(true);
     })();
     return () => { live = false; };
     // The opening page is worked out once per language; `page` and `go` are read, not watched.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang, canManage]);
+  }, [recount, maybeSetup]);
 
-  const shown: PageKey = page ?? first ?? "week";
+  const shown: PageKey = page ?? "week";
   // Each page change reads the count again: a check-up or a decision elsewhere may have changed it.
   useEffect(() => {
     if (shown === "week") return;
     const id = setTimeout(() => { void recount(); }, 0);
     return () => clearTimeout(id);
   }, [shown, recount]);
-  const tabs = shown === "setup" && !hasRun ? null : <Tabs lang={lang} current={shown === "setup" ? null : shown} waiting={waiting} hrefOf={pageHref} onGo={go} />;
+
+  const turnOn = useCallback(async () => {
+    setTurningOn(true);
+    setTurnOnError("");
+    try {
+      await discovery.setConnection("sample", true);
+      const state = await recount();
+      if (await maybeSetup(state, false)) go("setup");
+    } catch (e) {
+      setTurnOnError(sayError(e, lang));
+    } finally {
+      setTurningOn(false);
+    }
+  }, [recount, maybeSetup, go, lang]);
+  const toProof = useCallback(() => go("proof"), [go]);
+
+  const more = (MORE_KEYS as readonly string[]).includes(shown) ? (shown as MoreKey) : null;
+  const onboarding = shown === "setup" && !hasRun && !!source?.canRun;
+  const tabs = onboarding ? null : (
+    <div className="d2s-tabsrow">
+      <Tabs lang={lang} current={shown === "setup" || more ? null : (shown as "week" | "checks" | "answers" | "proof")} waiting={waiting} hrefOf={pageHref} onGo={go} />
+      <MoreNav lang={lang} current={more} canManage={canManage} hrefOf={pageHref} />
+    </div>
+  );
   const foot = useCallback((toast: ReactNode) => (
     <AgentBar lang={lang} asks={waiting} latest="" nextCheckAt={nextCheckAt} onSearch={onSearch ?? (() => {})} onAsks={() => go("week")} toast={toast} />
   ), [lang, waiting, nextCheckAt, onSearch, go]);
 
-  if (page === null && first === null) return null;
+  if (!ready) return <LoadingScreen lang={lang} tabs={page === null ? undefined : tabs} />;
+
+  if (source?.gate && (shown === "week" || shown === "checks")) {
+    return <GateScreen lang={lang} gate={source.gate} source={source} checkup={checkup} canManage={canManage} tabs={tabs} foot={foot(null)} onTurnOn={() => void turnOn()} turningOn={turningOn} error={turnOnError} />;
+  }
+  const recorded = <RecordedNote lang={lang} source={source} />;
+  // A check-up that did not finish, until the next one is going; the button only where one may start.
+  const failed = source?.failed && !checkup.run
+    ? <FailedNote lang={lang} run={source.failed} action={source.canRun ? <button className="d2-btn d2-btn-line d2-btn-sm" type="button" onClick={() => void checkup.start()} disabled={checkup.starting}>{T4[lang].tryAgain}</button> : null} />
+    : null;
+  if (more) return <MoreScreen key={more} lang={lang} page={more} tabs={tabs} foot={foot(null)} source={source} />;
   switch (shown) {
     case "checks":
-      return <LiveChecks lang={lang} tabs={tabs} foot={foot} hrefs={{
+      return <LiveChecks lang={lang} tabs={tabs} foot={foot} source={source} checkup={checkup} notice={<>{recorded}{failed}</>} hrefs={{
         week: pageHref("week"), setup: canManage ? pageHref("setup") : null,
-        connections: canManage ? "/app/connections" : null,
-        task: (id) => classic(viewHref("todo", { finding: id })),
+        connections: canManage && source?.sample ? "/app/connections" : null,
       }} />;
     case "answers":
-      return <LiveAnswers lang={lang} tabs={tabs} foot={foot} />;
+      return <LiveAnswers lang={lang} tabs={tabs} foot={foot} sample={!!source?.sample} />;
     case "proof":
-      return <LiveProof lang={lang} tabs={tabs} foot={foot} onChanged={() => void recount()} />;
+      return <LiveProof lang={lang} tabs={tabs} foot={foot} source={source} notice={recorded} onChanged={() => void recount()} />;
     case "setup":
-      return <LiveSetup lang={lang} canManage={canManage} tabs={tabs} onDone={() => go("checks")} />;
+      return <LiveSetup lang={lang} canManage={canManage} tabs={tabs} source={source} onTurnOn={() => void turnOn()} turningOn={turningOn} onDone={() => { void recount(); go("checks"); }} />;
     default:
-      return <LiveThisWeek lang={lang} onSearch={onSearch} tabs={tabs} checksHref={pageHref("checks")} proofHref={pageHref("proof")} setupHref={canManage ? pageHref("setup") : undefined} onCount={setWaiting} />;
+      return <LiveThisWeek lang={lang} onSearch={onSearch} tabs={tabs} canManage={canManage} finished={checkup.finished} askId={askId} edit={edit} onClosedAsk={toProof} onCount={setWaiting}
+        notice={<>{recorded}{failed}<RunNote lang={lang} checkup={checkup} recorded={!!source?.recorded} />{checkup.error ? <p className="d2s-error" role="alert">{checkup.error}</p> : null}</>}
+        hrefs={{ checks: pageHref("checks"), proof: pageHref("proof"), reports: pageHref("reports"), settings: canManage ? pageHref("settings") : pageHref("week") }} />;
   }
 }

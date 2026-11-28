@@ -114,6 +114,8 @@ const one = async (name, fn) => {
 let LANG = "en", SCHEME = "light", WIDTH = 375, AR = false, T0 = T.en;
 const open = async (view = "home", extra = "") => {
   const q = [view === "home" ? "" : `view=${view}`, extra].filter(Boolean).join("&");
+  // The classic look: Discovery opens in the redesigned one unless the device remembers this.
+  await js(`localStorage.setItem('alyr-ui-choice', JSON.stringify({ discovery: 1 }))`).catch(() => {});
   await b.go(`${BASE}/app/discovery${q ? `?${q}` : ""}`, 500);
   await until("!!document.querySelector('.dv h1')", `the Discovery screen (${view})`, 30000);
   await sleep(300);

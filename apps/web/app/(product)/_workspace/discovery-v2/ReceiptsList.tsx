@@ -8,11 +8,12 @@ import { personFor } from "./adapter";
 import { T, type D2Lang } from "./copy";
 import { allMatch, emptyBefore, joinNames, replyLang, stageOf, type Tally } from "./logic";
 import { T3 } from "./copy3";
+import { T4 } from "./copy4";
 import { bidiValue } from "./screens";
 import { Ic, TickDraw } from "./icons";
 import { Av, Ltr, Say, day, dayTime } from "./parts";
 
-export function ReceiptsList({ lang, rows, people, tally, checkedAt, checksHref, onUndo, busyId }: {
+export function ReceiptsList({ lang, rows, people, tally, checkedAt, checksHref, onUndo, busyId, recorded = false }: {
   lang: D2Lang;
   rows: ReceiptRow[];
   people: Person[];
@@ -21,6 +22,8 @@ export function ReceiptsList({ lang, rows, people, tally, checkedAt, checksHref,
   checksHref: string;
   onUndo: (row: Extract<ReceiptRow, { kind: "change" }>) => void;
   busyId: string | null;
+  /** A source ALYR recorded: what comes next is its look, not a check of the page. */
+  recorded?: boolean;
 }) {
   const t = T[lang];
   const changes = rows.filter((r): r is Extract<ReceiptRow, { kind: "change" }> => r.kind === "change");
@@ -49,7 +52,7 @@ export function ReceiptsList({ lang, rows, people, tally, checkedAt, checksHref,
                     <div className="d2-what"><Say lang={lang}>{r.f.title}</Say></div>
                     <div className="d2-who">
                       <span className="d2-actor"><Av tone="you" />{t.doneByYou}</span>
-                      <span className={`d2-pill${r.f.status === "verified" ? " d2-pill-ok" : ""}`}>{r.f.status === "verified" ? <><Ic name="check" size="xs" />{t.matchesNow}</> : t.pendingCheck}</span>
+                      <span className={`d2-pill${r.f.status === "verified" ? " d2-pill-ok" : ""}`}>{r.f.status === "verified" ? <><Ic name="check" size="xs" />{t.matchesNow}</> : recorded ? T4[lang].nextLook : t.pendingCheck}</span>
                     </div>
                   </div>
                   <div className="d2-act"><span className="d2-na">{t.madeOutside}</span></div>

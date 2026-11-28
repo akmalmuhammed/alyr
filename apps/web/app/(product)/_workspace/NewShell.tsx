@@ -3,8 +3,8 @@
 // The redesigned workspace shell: the sidebar, the top bar with its breadcrumbs, language and
 // theme, the phone's bar and tab bar, and the search over the screens, drawn from the same
 // `useWorkspace()` data as `LegacyShell`. It draws a section only when that section has a
-// redesigned screen and the visitor opted in (`?ui=2`, uiChoice.ts); the page decides that, so
-// every visitor who never chose sees the classic shell.
+// redesigned screen that is on, by its default or the visitor's choice (uiChoice.ts); the page
+// decides that.
 //
 // Everything in it is kit and tokens (`_ui`, `newShell.css`): one Volt button per view (the
 // shell has none), light and dark, English and Arabic, and a phone layout under 48 rem.
@@ -98,7 +98,7 @@ export default function NewShell({ ws, children, fill = false }: { ws: ReadyWork
   const def = findSection(section);
   const opens = def ? sectionOpens(def, ws) : false;
   const tabs = [...state.nav.core, ...state.nav.products].slice(0, 4);
-  const sectionName = current ? pick(current.label) : t.productsTitle;
+  const sectionName = current ? pick(current.label) : c.sections[section] ?? t.productsTitle;
   const crumbTail = accountView ? c.accountViews[accountView] : null;
 
   // The search: the same commands as the classic shell, in a kit dialog.
@@ -122,7 +122,8 @@ export default function NewShell({ ws, children, fill = false }: { ws: ReadyWork
       <BillingBanner lang={lang} canSee={manager} />
     </>
   );
-  const empty = (
+  const Off = def?.v2?.off;
+  const empty = Off ? <Off ws={ws} /> : (
     <div className="ns-empty">
       <p>{t.notOn}</p>
       {state.can_manage && <Link className="ns-textbtn" href="/app/products">{t.seeProducts}</Link>}

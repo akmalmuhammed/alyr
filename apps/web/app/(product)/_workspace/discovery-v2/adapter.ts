@@ -7,6 +7,7 @@
 //
 // Pure: no React, no fetch, so `adapter.test.mjs` runs it under `node --test`.
 
+import { formatPhone } from "../orders/logic.ts";
 import { initials } from "../../../_ui/format.ts";
 import type { AlsoFixes, ChecksAnswer, DayKey, Fact, Finding, Overview, Proposal, TeamMember, WebsiteStep } from "../discoveryApi.ts";
 import type { AsksBlock, ChecksBlock } from "./api2.ts";
@@ -160,7 +161,9 @@ export function confirmedFor(p: Proposal, facts: readonly Fact[], lang: D2Lang):
     else text = p.after.text;
   } else {
     const v = Object.values(fact.value).find((x) => typeof x === "string");
-    text = typeof v === "string" ? v : p.after.text;
+    const said = typeof v === "string" ? v : "";
+    // A phone is written as people write it (+974 5555 0112), never as it is stored.
+    text = fact.text || (key === "phone" || key === "whatsapp" ? formatPhone(said) : said) || p.after.text;
   }
   return { text, by: fact.confirmed_by_name, at: fact.confirmed_at, sample: fact.source === "sample" };
 }
@@ -207,9 +210,12 @@ export function buildThisWeek(input: ThisWeekInput): ThisWeekView {
   const waiting = (asks
     ? asks.open.flatMap((item) => (item.kind === "proposal" ? [item.proposal] : []))
     : input.waiting).filter((p) => p.status === "proposed");
-  const seasons = asks ? asks.open.flatMap((item) => (item.kind === "season" ? [item.finding] : [])) : [];
+  // A source ALYR recorded asks nothing: a season to confirm is one of the owner's steps.
+  const recorded = sourceKind === "manual";
+  const due = asks ? asks.open.flatMap((item) => (item.kind === "season" ? [item.finding] : [])) : [];
   // An owner's task is one ALYR cannot change itself: a finding with a change waiting (an open ask
   // or one "Also noticed") is asked as that change, never counted twice.
+  const seasons = recorded ? [] : due;
   const asked = new Set([...waiting, ...(asks ? asks.alsoNoticed.flatMap((i) => (i.kind === "proposal" ? [i.proposal] : [])) : [])].map((p) => p.finding_id));
   const ownerOpen = [overview.next, ...overview.up_next]
     .filter((f): f is Finding => !!f && f.kind === "owner" && f.status === "open" && f.proposals_waiting === 0 && !asked.has(f.id));

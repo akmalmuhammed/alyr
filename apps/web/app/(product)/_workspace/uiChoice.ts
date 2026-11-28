@@ -3,8 +3,8 @@
 //
 // The rule, in order: the address says (`?ui=2` or `?ui=1`, and the choice is then remembered for
 // that section on this device); else what this device remembered; else the section's own default
-// in the registry. Every section's default is the classic look until the founder flips it, so a
-// visitor who never wrote `?ui=2` sees what they have always seen.
+// in the registry. Discovery's default is the redesigned look; every other section's is the classic
+// one until the founder flips it.
 
 export type Ui = 1 | 2;
 

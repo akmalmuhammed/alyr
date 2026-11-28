@@ -55,7 +55,7 @@ export function ScreensPreview({ lang, tab, state }: { lang: D2Lang; tab: Screen
     } : null;
     return (
       <Checks lang={lang} view={view} tabs={tabs} foot={foot()} run={run} busy={false} error="" nextCheckAt={null}
-        hrefs={{ week: href(lang)("week"), setup: href(lang)("setup"), connections: "#connections", task: () => "#task" }}
+        hrefs={{ week: href(lang)("week"), setup: href(lang)("setup"), connections: "#connections" }}
         onCheckAgain={() => router.push(`${href(lang)("checks")}&state=checking`)}
         initialFilter={state === "differ" ? "differ" : "all"} openFirstCard={state === "hovercard"} />
     );
