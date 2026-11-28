@@ -43,6 +43,17 @@ def imports_of(path: Path) -> set[str]:
 # asks the owner's own team, and nothing else does (spec 066).
 ASKS = "asks.py"
 ASKS_MAY_IMPORT = ("alyr.channels", "alyr.core.templates")
+# The one file that reads outside ALYR (Discovery 2.0): the business's own website, by GET only,
+# through the webhook guard's address vetting. What it may do is pinned in
+# test_discovery_website.py; it imports nothing else on this list.
+WEBSITE = "website.py"
+WEBSITE_MAY_IMPORT = ("httpx", "urllib")
+# The other (Discovery 2.0, workstream F): Google's public listing, read live through the Places
+# API (New) at places.googleapis.com only, off unless switched on. What it may call is pinned in
+# test_discovery_places.py and below.
+PLACES = "places.py"
+PLACES_MAY_IMPORT = ("httpx", "urllib")
+PLACES_HOST = "https://places.googleapis.com/v1/places/"
 
 
 def test_the_scan_sees_the_module_it_is_meant_to_guard():
@@ -57,6 +68,11 @@ def test_no_file_of_discovery_imports_anything_that_reaches_outside(path):
     for name in imports_of(path):
         for banned in FORBIDDEN_IMPORTS:
             if path.name == ASKS and banned in ASKS_MAY_IMPORT:
+                continue
+            if path.name == WEBSITE and banned in WEBSITE_MAY_IMPORT:
+                continue
+            if path.name == PLACES and path.parent.name == "connectors" and (
+                    banned in PLACES_MAY_IMPORT):
                 continue
             assert name != banned and not name.startswith(banned + "."), (path.name, name)
 
@@ -92,7 +108,31 @@ def test_the_sample_connector_imports_only_dates_and_discoveries_own_plain_data(
 def test_no_place_for_a_key_or_a_model_exists_in_the_module():
     for path in FILES:
         text = path.read_text(encoding="utf-8").lower()
+        if path.name == PLACES and path.parent.name == "connectors":
+            # the Places read's own key, read from the environment and sent in a header
+            text = text.replace("alyr_places_key", "")
         assert "places_key" not in text and "api_key" not in text, path.name
+
+
+def test_the_places_read_calls_only_googles_places_host_by_get():
+    path = SRC / "modules" / "discovery" / "connectors" / PLACES
+    text = path.read_text(encoding="utf-8")
+    hosts = set(re.findall(r"https?://[\w.-]+", text))
+    # the only address it calls; maps.google.com and google.com appear only in its words about
+    # links an owner pastes, never as something requested
+    assert {h for h in hosts if "googleapis" in h} == {"https://places.googleapis.com"}
+    assert f'DETAILS_URL = "{PLACES_HOST}"' in text
+    calls = [n.func.attr for n in ast.walk(ast.parse(text)) if isinstance(n, ast.Call)
+             and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name)
+             and n.func.value.id == "client"]
+    assert calls == ["get"]
+    # no other file of the module names a Google API host besides the website reader's PageSpeed
+    for other in FILES:
+        if other == path:
+            continue
+        found = set(re.findall(r"[\w.-]+\.googleapis\.com", other.read_text(encoding="utf-8")))
+        allowed = {"www.googleapis.com"} if other.name == WEBSITE else set()
+        assert found <= allowed, (other.name, found)
 
 
 def test_a_whole_check_up_makes_no_http_call_and_queues_no_message(client_factory, monkeypatch):
@@ -137,17 +177,38 @@ def sql_strings(path: Path):
             yield node.value, node.lineno
 
 
+# (file, the whole statement as written, why it need not name staff). A statement here is matched
+# whole, so a column added to it (a contact id, a name, a number) trips the check again.
+CONTACTS_WITHOUT_STAFF = (
+    ("firstparty.py",
+     "select b.starts_at as at from bookings b join contacts c on c.id = b.contact_id "
+     "where b.status = any('{booked,completed,no_show}'::text[]) "
+     "and b.starts_at >= $1 and b.starts_at < $2 "
+     "and coalesce(c.wa_user_id, '') not like 'TEST.%'",
+     "hours_vs_activity counts bookings by day and hour; bookings carry no is_test mark (orders "
+     "do, migration 0056), so the owner's own test customer is left out through its contact. "
+     "Only each booking's start time is selected: no contact id, name or number is taken."),
+)
+
+
 def test_every_query_on_contacts_in_discovery_names_staff_and_none_takes_a_customer():
     """No code in `modules/discovery` takes a customer's contact id: every statement that reads or
     changes `contacts` says `role = 'staff'` (the receivers' query, a linked person's own number,
-    the settings' list of staff numbers)."""
-    seen = 0
+    the settings' list of staff numbers), or is named whole in `CONTACTS_WITHOUT_STAFF` with the
+    reason it takes nothing from a contact."""
+    seen, excused = 0, set()
     for path in FILES:
         for text, line in sql_strings(path):
             if re.search(r"\b(from|update|join)\s+contacts\b", text, re.I):
                 seen += 1
+                named = next((i for i, (name, whole, _) in enumerate(CONTACTS_WITHOUT_STAFF)
+                              if path.name == name and text == whole), None)
+                if named is not None:
+                    excused.add(named)
+                    continue
                 assert "role = 'staff'" in text or "role = $" in text, (path.name, line, text[:80])
     assert seen >= 5
+    assert excused == set(range(len(CONTACTS_WITHOUT_STAFF))), "an exception no longer in use"
 
 
 def test_asks_loads_contacts_only_through_the_staff_query_and_the_sender_of_a_tap():
@@ -201,7 +262,7 @@ def test_a_whole_phase_two_flow_with_no_receiver_makes_no_http_call_and_sends_no
     for name in ("send", "deliver", "gave_up"):
         monkeypatch.setattr(Outbound, name, refuse_async)
     shop = prepared_shop(client_factory, monkeypatch)
-    approve(shop.owner, find(shop.owner, "whatsapp_link_missing", "Al Sadd"))
+    approve(shop.owner, find(shop.owner, "hours_missing", "Al Sadd"))  # P2: listing (fix #4)
     approve(shop.owner, find(shop.owner, "name_conflict", "Al Wakra"))
     shop.owner.post("/api/discovery/proposals/"
                     f"{find(shop.owner, 'category_missing', 'Al Wakra')['id']}/decline")

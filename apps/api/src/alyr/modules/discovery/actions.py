@@ -31,6 +31,7 @@ from alyr.modules.discovery import facts as facts_module
 from alyr.modules.discovery import words as w
 from alyr.modules.discovery.answers import service as answers_service
 from alyr.modules.discovery.connectors import Location, sample
+from alyr.modules.discovery.connectors import places as places_connector
 from alyr.modules.discovery.connectors.manual import STALE_AFTER_DAYS
 from alyr.modules.discovery.errors import DiscoveryError
 from alyr.modules.items import clock as shop_clock
@@ -223,8 +224,17 @@ async def get_overview(conn: asyncpg.Connection, caller: Caller, args: dict) -> 
     )
     counts = await _counts(conn)
     open_rows = await conn.fetch(f"{_FINDING} where f.status = 'open' order by {_ORDER}")
-    next_row = next((r for r in open_rows if r["kind"] == "agent"), None) or (
-        open_rows[0] if open_rows else None
+    # The next card: a finding with a change waiting first (a conflict ALYR could write on the
+    # listing may differ only on the website, which is the owner's step: P2), then any of ALYR's.
+    asked = {
+        r["finding_id"] for r in await conn.fetch(
+            "select distinct finding_id from discovery_proposals where status = 'proposed'"
+        )
+    }
+    next_row = (
+        next((r for r in open_rows if r["kind"] == "agent" and r["id"] in asked), None)
+        or next((r for r in open_rows if r["kind"] == "agent"), None)
+        or (open_rows[0] if open_rows else None)
     )
     rest = [r for r in open_rows if next_row is None or r["id"] != next_row["id"]]
     done = await conn.fetch(
@@ -259,6 +269,12 @@ async def get_overview(conn: asyncpg.Connection, caller: Caller, args: dict) -> 
         "delta": delta,
         "proposals": await proposals.overview_block(conn, caller, scope, lang),
         "answers": await answers_service.overview_block(conn, lang),
+        # "N of M checks match", for the business's pack and each pack in it (Discovery 2.0).
+        "checks": await pack_service.checks_block(conn) | {
+            "previous": await _loop().previous_checks(conn)},
+        # The loop (Discovery 2.0): at most three open asks, the rest "Also noticed", and when
+        # ALYR checks next.
+        "asks": await _loop().asks_block(conn, caller, scope, lang),
     }
 
 
@@ -294,9 +310,14 @@ async def list_findings(conn: asyncpg.Connection, caller: Caller, args: dict) ->
                 None if scope.everywhere else list(scope.places),
             )
         }
+    # A website difference is the owner's to change, with the exact text (DECISIONS #8).
+    steps = await proposals.website_steps(conn, lang, rows)
     return {
         "items": [
-            finding_view(r, lang) | {"proposals_waiting": waiting.get(r["id"], 0)} for r in rows
+            finding_view(r, lang)
+            | {"proposals_waiting": waiting.get(r["id"], 0),
+               "website_steps": steps.get(r["id"], [])}
+            for r in rows
         ],
         "counts": await _counts(conn, location_id),
     }
@@ -308,7 +329,8 @@ async def get_finding(conn: asyncpg.Connection, caller: Caller, args: dict) -> d
     row = await conn.fetchrow(f"{_FINDING} where f.id = $1", args["id"])
     if row is None:
         raise DiscoveryError("not_found", 404)
-    part = rules.RULE_BY_ID[row["rule_id"]].part if row["rule_id"] in rules.RULE_BY_ID else None
+    rule = engine.RULE_BY_ID.get(row["rule_id"])
+    part = rule.part if rule is not None else None
     steps = await conn.fetch(
         "select * from discovery_run_steps where run_id = $1 and tool = any($2) order by seq",
         row["last_run_id"],
@@ -468,7 +490,7 @@ def _states(checks) -> dict[tuple[str | None, str], str]:
         if not isinstance(item, dict):
             continue
         rule, state, place = item.get("rule"), item.get("state"), item.get("location")
-        if rule not in rules.RULE_BY_ID or state not in CHECK_STATES:
+        if rule not in engine.RULE_BY_ID or state not in CHECK_STATES:
             continue
         if place is None or isinstance(place, str):
             found[(place, rule)] = state
@@ -476,7 +498,7 @@ def _states(checks) -> dict[tuple[str | None, str], str]:
 
 
 def _checks_row(place: str | None, now: dict, before: dict) -> dict:
-    checks = {r.id: now[(place, r.id)] for r in rules.RULES if (place, r.id) in now}
+    checks = {r.id: now[(place, r.id)] for r in engine.ALL_RULES if (place, r.id) in now}
     states = list(checks.values())
     return {
         "checks": checks,
@@ -497,15 +519,25 @@ async def get_checks(conn: asyncpg.Connection, caller: Caller, args: dict) -> di
     """Every place against every check, from the last finished check-up (spec 065, "Checks per
     place"). A check-up made before outcomes were kept answers `measured: false`."""
     lang = await _lang(conn, args.get("lang"))
-    columns = [
-        {"id": r.id, "part": r.part, "label": w.pick(w.CHECK_NAMES[r.id], lang)}
-        for r in rules.RULES
-    ]
     runs = await conn.fetch(
         "select id, finished_at, checks from discovery_runs where status = 'done' "
         "order by created_at desc limit 2"
     )
     last = runs[0] if runs else None
+    # Discovery 2.0: which pack brought each check into the last check-up (`core` before any, or
+    # for a check-up from before the packs), and whether it reads ALYR's own records.
+    packs_of = {
+        e["rule"]: e["pack"] for e in ((last["checks"] if last else None) or [])
+        if isinstance(e, dict) and isinstance(e.get("rule"), str) and isinstance(e.get("pack"), str)
+    }
+    # Every check a check-up may run: the twelve, then the first-party ones (`first_party: true`,
+    # the screen's "Your own data" group), each named in `CHECK_NAMES` in both languages.
+    own = {r.id for r in engine.FIRSTPARTY_RULES}
+    columns = [
+        {"id": r.id, "part": r.part, "label": w.pick(w.CHECK_NAMES[r.id], lang),
+         "pack": packs_of.get(r.id, "core"), "first_party": r.id in own}
+        for r in engine.ALL_RULES
+    ]
     now = _states(last["checks"]) if last else {}
     answer = {
         "run_id": str(last["id"]) if last else None,
@@ -621,6 +653,26 @@ async def set_finding_status(conn: asyncpg.Connection, caller: Caller, args: dic
     return (await finding_views(conn, caller, lang, [fresh]))[0]
 
 
+# A place's Google place ID left as it is: the list was sent without `place_ref` (the back office's
+# places editor does not show it), so an edit there never wipes what the owner gave.
+KEEP = object()
+
+
+def _place_ref(value: str | None) -> str | None:
+    """The place ID kept for a place (Discovery 2.0, `connectors/places.py`): parsed from a Google
+    Maps link or a pasted ID. The fictional sample's own refs (`sample:...`) are kept as they
+    are."""
+    text = (value or "").strip()
+    if not text:
+        return None
+    if text.startswith(f"{sample.KIND}:"):
+        return text[:200]
+    try:
+        return places_connector.parse_place(text)
+    except places_connector.PlaceLinkError as error:
+        raise DiscoveryError(error.code) from error
+
+
 def _clean_location(item: dict) -> dict:
     name = (item.get("name") or "").strip()
     if not name:
@@ -636,7 +688,7 @@ def _clean_location(item: dict) -> dict:
         "name": name[:160],
         "name_ar": (item.get("name_ar") or "").strip()[:160],
         "area": (item.get("area") or "").strip()[:120],
-        "place_ref": (item.get("place_ref") or "").strip()[:200] or None,
+        "place_ref": _place_ref(item["place_ref"]) if "place_ref" in item else KEEP,
         "website_url": url[:300] if url else None,
         "whatsapp_e164": number,
         "is_primary": bool(item.get("is_primary")),
@@ -672,11 +724,12 @@ async def edit_locations(conn: asyncpg.Connection, caller: Caller, args: dict) -
     await conn.execute("update discovery_locations set is_primary = false")
     primary = next((i for i, c in enumerate(cleaned) if c["is_primary"]), 0)
     for position, c in enumerate(cleaned):
+        keep = c["place_ref"] is KEEP
         fields = (
             c["name"],
             c["name_ar"],
             c["area"],
-            c["place_ref"],
+            None if keep else c["place_ref"],
             c["website_url"],
             c["whatsapp_e164"],
             position,
@@ -690,10 +743,11 @@ async def edit_locations(conn: asyncpg.Connection, caller: Caller, args: dict) -
         else:
             await conn.execute(
                 "update discovery_locations set name = $2, name_ar = $3, area = $4, "
-                "place_ref = $5, "
+                "place_ref = case when $9 then place_ref else $5 end, "
                 "website_url = $6, whatsapp_e164 = $7, position = $8 where id = $1",
                 c["id"],
                 *fields,
+                keep,
             )
     await conn.execute(
         "update discovery_locations set is_primary = true where id = $1", cleaned[primary]["id"]
@@ -826,7 +880,8 @@ async def _proposal_answer(
     scope = await proposals.scope_of(conn, caller)
     row = await conn.fetchrow(f"{proposals._PROPOSAL} where p.id = $1", proposal_id)
     reviews = await proposals._reviews_of(conn, [row])
-    return proposals.view(row, caller, scope, lang, datetime.now(UTC), reviews, already=already)
+    return proposals.view(row, caller, scope, lang, datetime.now(UTC), reviews, already=already,
+                          extra=await proposals.extras_for(conn, [row]))
 
 
 @register("discovery.proposals", READERS, MODULE)
@@ -868,8 +923,47 @@ async def approve_proposal(conn: asyncpg.Connection, caller: Caller, args: dict)
 async def decline_proposal(conn: asyncpg.Connection, caller: Caller, args: dict) -> dict:
     lang = await _lang(conn, args.get("lang"))
     scope = await proposals.scope_of(conn, caller)
-    row, already = await proposals.decline(conn, caller, scope, args["id"])
+    row, already = await proposals.decline(
+        conn, caller, scope, args["id"], args.get("reason") or "declined"
+    )
     return await _proposal_answer(conn, caller, lang, row["id"], already)
+
+
+@register("discovery.approve_edited", READERS, MODULE)
+async def approve_edited(conn: asyncpg.Connection, caller: Caller, args: dict) -> dict:
+    """"Change it": a person changes the proposed value and approves that, in one tap. The same
+    refusals as an approval (the engine, the agent door, no login), and the value is checked by
+    the change's type (`proposals.checked_edit`)."""
+    lang = await _lang(conn, args.get("lang"))
+    scope = await proposals.scope_of(conn, caller)
+    row, already = await proposals.approve_edited(
+        conn, caller, scope, args["id"], args.get("change_hash"), args.get("after"),
+        update_fact=bool(args.get("update_fact", True)),
+    )
+    return await _proposal_answer(conn, caller, lang, row["id"], already)
+
+
+@register("discovery.asks", READERS, MODULE)
+async def list_asks(conn: asyncpg.Connection, caller: Caller, args: dict) -> dict:
+    """The business's open asks (at most three) and the rest, "Also noticed", for the places the
+    caller manages, and when ALYR checks next."""
+    lang = await _lang(conn, args.get("lang"))
+    scope = await proposals.scope_of(conn, caller)
+    return await _loop().asks_block(conn, caller, scope, lang)
+
+
+@register("discovery.loop_metrics", CHANGERS, MODULE)
+async def loop_metrics(conn: asyncpg.Connection, caller: Caller, args: dict) -> dict:
+    """How this business's changes were decided: approved as proposed, approved with a changed
+    value, not now, declined, and the approve-unedited rate (counts only). Owner and admin."""
+    return await _loop().metrics(conn)
+
+
+def _loop():
+    """The loop's reads (`loop.py`), which read `actions.finding_views` in turn."""
+    from alyr.modules.discovery import loop
+
+    return loop
 
 
 @register("discovery.undo_proposal", READERS, MODULE)
@@ -1053,5 +1147,180 @@ async def set_my_asks(conn: asyncpg.Connection, caller: Caller, args: dict) -> d
     return {"on": on, "linked": contact_id is not None}
 
 
-# Phase 3 (spec 068, D-168): the Answers check. Its actions are in their own file.
-from alyr.modules.discovery import answers_actions  # noqa: E402,F401
+# Phase 3 (spec 068, D-168): the Answers check. Its actions are in their own file. So are those of
+# each place's Google place ID, for the Places live read (Discovery 2.0, workstream F).
+from alyr.modules.discovery import answers_actions, places_actions  # noqa: E402,F401
+
+# Discovery 2.0: the check packs' actions (`packs/service.py`).
+from alyr.modules.discovery.packs import service as pack_service  # noqa: E402
+
+# ── Discovery 2.0: first-party facts and a sentence per check (agent C3) ─────────────────────
+# Added only (actions.py is shared): `GET /first-party` (api-gaps #1 and U2-15) and the plain
+# sentence of each check on `GET /checks` (U2-3), wired by wrapping the registered
+# `discovery.checks`, so the action above is left as it was.
+_WEEKDAYS = ("sun", "mon", "tue", "wed", "thu", "fri", "sat")
+
+import dataclasses as _dc  # noqa: E402
+from datetime import timedelta as _timedelta  # noqa: E402
+
+from alyr.core import actions as _core_actions  # noqa: E402
+from alyr.modules.discovery import check_sentences as _sentences  # noqa: E402
+from alyr.modules.discovery import firstparty as _firstparty  # noqa: E402
+from alyr.modules.discovery import words_firstparty as _fpw  # noqa: E402
+
+
+def _source(key: str, read_at: str, lang: str) -> dict:
+    """Where a first-party fact comes from, and when it was read."""
+    return {"source": key, "source_label": w.pick(_fpw.FACT_SOURCES[key], lang),
+            "read_at": read_at}
+
+
+def _total(counts) -> int | None:
+    return None if counts is None else sum(counts.values())
+
+
+def _hours_grid(days) -> dict:
+    """{weekday: {orders: [24 counts] | None, bookings: [...] | None}}, summed over the 4 weeks."""
+    grid: dict[str, dict] = {}
+    for day in days:
+        cell = grid.setdefault(day.weekday, {
+            "orders": None if day.orders is None else [0] * 24,
+            "bookings": None if day.bookings is None else [0] * 24,
+        })
+        for key, counts in (("orders", day.orders), ("bookings", day.bookings)):
+            for hour, n in (counts or {}).items():
+                cell[key][hour] += n
+    return {d: grid[d] for d in _WEEKDAYS if d in grid}
+
+
+def _activity_view(fp, read_at: str, lang: str) -> dict | None:
+    if fp.activity is None:
+        return None
+    first = fp.activity[0]
+    return {
+        # which of the two are counted at all; a product that is switched off is None below
+        "orders": first.orders is not None,
+        "bookings": first.bookings is not None,
+        "days": [
+            {"date": d.day.isoformat(), "weekday": d.weekday,
+             "orders": _total(d.orders), "bookings": _total(d.bookings)}
+            for d in fp.activity
+        ],
+        "hours": _hours_grid(fp.activity),
+    } | _source("alyr_records", read_at, lang)
+
+
+def _changed_day(change) -> str | None:
+    """The first weekday an hours change moves, or None (not an hours change, or a before that
+    is no longer kept)."""
+    if not isinstance(change, dict) or change.get("field") != "hours":
+        return None
+    before, after = change.get("before"), change.get("after")
+    if not isinstance(before, dict) or not isinstance(after, dict) or before.get("removed"):
+        return None
+    return next((d for d in _WEEKDAYS if before.get(d) != after.get(d)), None)
+
+
+async def _focus(conn: asyncpg.Connection, caller: Caller, fp, proposal_id: UUID) -> dict:
+    """The last 4 of the weekday a proposal changes, for the This week bars. A proposal of another
+    business, or of a place the caller does not manage, is not found."""
+    scope = await proposals.scope_of(conn, caller)
+    row = await conn.fetchrow(
+        "select id, location_id, type, change from discovery_proposals where id = $1",
+        proposal_id)
+    if row is None or scope.nothing or not scope.covers(row["location_id"]):
+        raise DiscoveryError("not_found", 404)
+    day = _changed_day(row["change"]) if row["type"] == "set_hours" else None
+    weeks = [] if day is None else [
+        {"date": d.day.isoformat(), "orders": _total(d.orders), "bookings": _total(d.bookings)}
+        for d in fp.on(day)
+    ]
+    return {"proposal_id": str(row["id"]), "day": day, "weeks": weeks}
+
+
+@register("discovery.first_party", READERS, MODULE)
+async def first_party(conn: asyncpg.Connection, caller: Caller, args: dict) -> dict:
+    """What ALYR's own records say about the business (`firstparty.first_party_facts`), for the
+    This week bars and the "Your own data" group: orders and bookings counted per day and per
+    weekday and hour over the last 4 full weeks, the business's own ALYR pages, its confirmed
+    WhatsApp number and its names, each with its source and when it was read.
+
+    Counts only, never a customer and never money, for every role. Staff (`agent`) get the counts
+    alone (`counts_only`): the pages, the number and the names are left out."""
+    lang = await _lang(conn, args.get("lang"))
+    now = datetime.now(UTC)
+    tenant_id = await conn.fetchval(f"select {_TENANT}")
+    fp = await _firstparty.first_party_facts(conn, tenant_id, now) if tenant_id else None
+    if fp is None:
+        raise DiscoveryError("not_found", 404)
+    read_at = now.isoformat()
+    full = caller.role in CHANGERS
+    answer: dict = {
+        "read_at": read_at,
+        "timezone": fp.timezone,
+        "window": {"from": fp.window_start.isoformat(),
+                   "to": (fp.today - _timedelta(days=1)).isoformat(),
+                   "weeks": _firstparty.WEEKS},
+        # ALYR held orders or bookings from before the 4 weeks began: every day is a real count
+        "covered": fp.measured_from is not None and fp.measured_from <= fp.window_start,
+        "activity": _activity_view(fp, read_at, lang),
+        "counts_only": not full,
+        "links": None,
+        "whatsapp": None,
+        "names": None,
+        "focus": None,
+    }
+    if args.get("proposal_id") is not None:
+        answer["focus"] = await _focus(conn, caller, fp, args["proposal_id"])
+    if not full:
+        return answer
+    answer["links"] = {
+        "booking": fp.links.booking,
+        "order": fp.links.order,
+        "whatsapp": fp.links.whatsapp,
+    } | _source("alyr_pages", read_at, lang)
+    if fp.whatsapp:
+        answer["whatsapp"] = {"number": fp.whatsapp} | _source(
+            fp.whatsapp_source or "business", read_at, lang)
+    answer["names"] = {"en": fp.name_en, "ar": fp.name_ar} | _source("business", read_at, lang)
+    return answer
+
+
+async def _add_sentences(conn: asyncpg.Connection, answer: dict) -> dict:
+    """A `sentences` map on each row of `/checks`: rule id -> `{sentence_en, sentence_ar}`, what
+    was looked at and what it showed. A difference quotes its finding's evidence from the same
+    check-up."""
+    business = answer.get("business")
+    rows = [(row, row.get("id")) for row in answer.get("places") or []]
+    if business:
+        rows.append((business, None))
+    if not rows or not answer.get("run_id"):
+        return answer
+    evidence = {
+        r["fingerprint"]: r["evidence"]
+        for r in await conn.fetch(
+            "select fingerprint, evidence from discovery_findings where last_run_id = $1",
+            UUID(answer["run_id"]))
+    }
+    for row, place in rows:
+        found = {}
+        for rule_id, state in (row.get("checks") or {}).items():
+            said = _sentences.sentences(
+                rule_id, state, evidence.get(rules.fingerprint(rule_id, place)))
+            if said is not None:
+                found[rule_id] = said
+        row["sentences"] = found
+    return answer
+
+
+def _with_sentences(run):
+    async def checks_with_sentences(conn: asyncpg.Connection, caller: Caller, args: dict):
+        return await _add_sentences(conn, await run(conn, caller, args))
+
+    return checks_with_sentences
+
+
+_core_actions.REGISTRY["discovery.checks"] = _dc.replace(
+    _core_actions.REGISTRY["discovery.checks"],
+    run=_with_sentences(_core_actions.REGISTRY["discovery.checks"].run),
+)

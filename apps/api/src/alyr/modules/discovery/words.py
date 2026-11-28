@@ -11,7 +11,7 @@ through `counted()` and `agree()`), never joined from fragments.
 
 from alyr.core.words import Noun, counted
 from alyr.modules.agent.words import DAY_SHORT, MONTHS, agree
-from alyr.modules.discovery import answer_words
+from alyr.modules.discovery import answer_words, places_words
 
 PROBLEMS: Noun = (
     ("problem", "problems"),
@@ -372,7 +372,39 @@ VALUES: dict[str, tuple[str, str]] = {
     "~none": ("None", "لا شيء"),
     "~not_listed": ("Not listed", "غير مذكور"),
     "~no_page": ("Listed, with no page of its own", "مذكور، بلا صفحة خاصة به"),
+    # Google's text is kept at most 30 days (`retention.py`); what was seen is no longer kept.
+    "~removed": ("Removed after 30 days (Google's terms)", "حُذف بعد 30 يومًا (وفق شروط Google)"),
 }
+
+# A piece of evidence that found nothing is said as a whole sentence, never as a label followed by
+# "None" (QA, Discovery 2.0): (label, marker) -> (English, Arabic).
+MISSING: dict[tuple[str, str], tuple[str, str]] = {
+    ("website_whatsapp", "~none"): (
+        "Your website has no WhatsApp link.", "لا يوجد رابط واتساب في موقعك."),
+    ("listing_whatsapp", "~none"): (
+        "The listing has no WhatsApp link.", "لا يوجد رابط واتساب على الصفحة."),
+    ("listing_hours", "~none"): (
+        "The listing shows no opening hours.", "لا تعرض الصفحة ساعات العمل."),
+    ("website_hours", "~none"): (
+        "Your website shows no opening hours.", "لا يعرض موقعك ساعات العمل."),
+    ("listing_phone", "~none"): (
+        "The listing shows no phone number.", "لا تعرض الصفحة رقم هاتف."),
+    ("website_phone", "~none"): (
+        "Your website shows no phone number.", "لا يعرض موقعك رقم هاتف."),
+    ("categories", "~none"): (
+        "The listing has no main category.", "لا تصنيف رئيسياً على الصفحة."),
+    ("listing_status", "~not_found"): (
+        "No listing was found for this place.", "لم يُعثر على صفحة لهذا الفرع."),
+    ("claimed", "~no"): (
+        "The listing is not claimed by the business.", "الصفحة غير موثّقة باسم المنشأة."),
+    ("website_location", "~not_listed"): (
+        "Your website does not list this place.", "لا يذكر موقعك هذا الفرع."),
+    ("website_location", "~no_page"): (
+        "Your website lists this place, with no page of its own.",
+        "يذكر موقعك هذا الفرع، بلا صفحة خاصة به."),
+}
+# Any other label with nothing found: a sentence of its own, never "label None".
+MISSING_ANY = ("Nothing was found for: {label}.", "لم يُعثر على شيء لـ: {label}.")
 
 # code -> (English, Arabic). `status` is the route's choice (errors.py).
 ERRORS: dict[str, tuple[str, str]] = {
@@ -393,7 +425,11 @@ ERRORS: dict[str, tuple[str, str]] = {
         "A check-up was started a moment ago. Try again later.",
         "بدأ فحص قبل لحظات. حاول مرة أخرى لاحقاً.",
     ),
-    "no_connection": ("Turn on Discovery first.", "فعّل الاكتشاف أولاً."),
+    # Discovery is on but no source is connected (QA): say so, with the one next step.
+    "no_connection": (
+        "No source is connected yet. Connect one in Setup, then check again.",
+        "لا مصدر مربوطاً بعد. اربط مصدراً من الإعداد، ثم افحص مجدداً.",
+    ),
     "no_locations": ("Add at least one place first.", "أضف فرعاً واحداً على الأقل أولاً."),
     "too_many_locations": ("A business can have at most 50 places.", "الحد الأقصى لعدد الفروع 50."),
     "name_required": ("Every place needs a name.", "لكل فرع اسم لا بد منه."),
@@ -520,6 +556,9 @@ STEP_SUMMARIES = {
 # Phase 3 (spec 068): the Answers check's refusals and its step sentences.
 ERRORS.update(answer_words.ERRORS)
 STEP_SUMMARIES.update(answer_words.STEP)
+# Discovery 2.0 (workstream F): the Google Places live read.
+ERRORS.update(places_words.ERRORS)
+STEP_SUMMARIES.update(places_words.STEP)
 
 STATUSES = ("open", "skipped", "owner_done", "verified", "gone")
 
@@ -549,6 +588,10 @@ def day_list(keys: str, lang: str) -> str:
 
 
 def value_text(value: str, lang: str) -> str:
+    if value.startswith("~fp_"):  # the first-party checks' own markers (`words_firstparty.py`)
+        from alyr.modules.discovery import words_firstparty
+
+        return words_firstparty.value_text(value, lang) or value
     if value.startswith("~of:"):  # "0 of 12", «0 من 12»
         part, whole = value[len("~of:") :].split(":")
         return f"{part} {'من' if lang == 'ar' else 'of'} {whole}"
@@ -559,18 +602,43 @@ def value_text(value: str, lang: str) -> str:
     return value
 
 
+# Evidence that is a phone number: shown as people write it (+974 5555 0112), never as stored.
+# The first-party checks name theirs in `words_firstparty.PHONE_LABELS`.
+PHONE_LABELS = frozenset({"listing_phone", "website_phone", "expected_whatsapp"})
+
+
+def _phone_value(label: str, value: str) -> str:
+    from alyr.modules.discovery import words_firstparty
+    from alyr.modules.discovery.proposal_words import format_number
+
+    if value.startswith("~") or label not in PHONE_LABELS | words_firstparty.PHONE_LABELS:
+        return value
+    return format_number(value)
+
+
 def evidence_view(item: dict, lang: str) -> dict:
     """One piece of stored evidence as the reader sees it: `{label, value, where, seen_at}`,
     all plain text."""
     where = pick(WHERE.get(item["where"], (item["where"], item["where"])), lang)
     if item.get("source") == "sample":
         where = f"{where} ({pick(SAMPLE_NOTE, lang)})"
+    elif item.get("source") == "google":
+        # Read live on Google's public listing: Google's terms ask for "Google Maps" beside it.
+        where = f"{where} ({pick(places_words.PLACES_NOTE, lang)})"
     elif item.get("source") == "manual":
         # Whose look it was and which day: "Google listing (recorded by ALYR on 20 Nov 2026)".
         where = f"{where} ({pick(MANUAL_NOTE, lang).format(day=date_text(item['seen_at'], lang))})"
+    label = pick(LABELS.get(item["label"], (item["label"], item["label"])), lang)
+    sentence = ""
+    if (item["label"], item["value"]) in MISSING:
+        sentence = pick(MISSING[(item["label"], item["value"])], lang)
+    elif item["value"] in ("~none", "~not_found"):
+        sentence = pick(MISSING_ANY, lang).format(label=label)
     return {
-        "label": pick(LABELS.get(item["label"], (item["label"], item["label"])), lang),
-        "value": value_text(item["value"], lang),
+        "label": label,
+        "value": _phone_value(item["label"], value_text(item["value"], lang)),
+        # A whole sentence when the evidence found nothing; "" otherwise.
+        "sentence": sentence,
         "where": where,
         "seen_at": item["seen_at"],
         # A recorded observation is a day, not a moment (its `seen_at` is noon of that day): the

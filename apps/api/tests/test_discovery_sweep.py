@@ -55,7 +55,7 @@ def test_switched_on_it_starts_one_check_up_after_six_in_the_morning_and_never_t
     assert sweep_at(shop, midday().replace(hour=3, minute=5))["scheduled"] == 1  # 06:05
     assert [(r["trigger"], r["status"]) for r in runs(shop)] == [("schedule", "done")]
     # it ran (jobs run in the API's process here) and prepared changes
-    assert len(proposals(shop.owner, "live")) == 10
+    assert len(proposals(shop.owner, "live")) == 6  # P2: no website changes (fix #4)
     # the last finished one is under a week old: nothing starts
     assert sweep_at(shop, midday())["scheduled"] == 0 and len(runs(shop)) == 1
     owner_sql("update discovery_runs set finished_at = now() - interval '8 days' "
@@ -81,14 +81,18 @@ def test_a_shop_with_discovery_off_is_left_alone(client_factory, monkeypatch):
     off = discovery_shop(client_factory, monkeypatch, module=False)
     owner_sql("insert into discovery_settings (tenant_id, weekly_run) values ($1, true)",
               off.tenant_id)
-    assert sweep_at(off, midday()) == {"expired": 0, "requeued": 0, "scheduled": 0, "asked": 0}
+    # Discovery 2.0: `checked`, the changes followed through their life
+    assert sweep_at(off, midday()) == {
+        "expired": 0, "requeued": 0, "scheduled": 0, "asked": 0, "removed": 0, "checked": 0}
     assert runs(off) == []
 
 
 def test_the_sweep_asks_through_the_function_it_is_given_and_a_failure_there_changes_no_expiry(
         client_factory, monkeypatch):
     shop = prepared_shop(client_factory, monkeypatch)
+    # Discovery 2.0: an open ask (only an open ask's 14 days run)
     owner_sql("update discovery_proposals set proposed_at = now() - interval '15 days', "
+              "opened_at = now() - interval '15 days', "
               "expires_at = now() - interval '1 day' where id = (select id from "
               "discovery_proposals where tenant_id = $1 limit 1)", shop.tenant_id)
     calls = []
