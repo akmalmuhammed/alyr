@@ -78,3 +78,12 @@ def test_alyrs_own_records_never_carry_the_looks_date():
         assert own["where"] == said and own["seen_at"] is None
     look = words.evidence_view(item | {"where": "listing"}, "en")
     assert "recorded by ALYR on 27 Nov 2026" in look["where"] and look["day_only"]
+
+
+def test_alyrs_calendar_is_never_sample_data_but_the_samples_details_are():
+    from alyr.modules.discovery import words
+
+    item = {"label": "fp_season", "value": "x", "where": "alyr_calendar", "source": "sample",
+            "seen_at": "2026-11-27T12:00:00+00:00"}
+    assert words.evidence_view(item, "en")["where"] == "ALYR's calendar of dates"
+    assert "(sample data)" in words.evidence_view(item | {"where": "business"}, "en")["where"]

@@ -620,20 +620,25 @@ def _phone_value(label: str, value: str) -> str:
     return format_number(value)
 
 
-def _own(where: str) -> bool:
-    """ALYR's own records, pages and calendar: a check-up of the sample, or of a source staff
-    recorded by hand, reads them too. They are neither sample data nor a look at a public page, so
-    they never carry the sample's note or that look's date."""
+def _alyrs(where: str) -> bool:
+    """ALYR's own records, pages and calendar, which a check-up of any source reads: they are never
+    sample data and never a look at a public page."""
     from alyr.modules.discovery import words_firstparty
 
-    return where == "business" or where in words_firstparty.WHERE
+    return where in words_firstparty.WHERE
+
+
+def _own(where: str) -> bool:
+    """`_alyrs`, and the details a business typed in ALYR (the sample's are the sample's): for a
+    source staff recorded by hand they never carry that look's date."""
+    return where == "business" or _alyrs(where)
 
 
 def evidence_view(item: dict, lang: str) -> dict:
     """One piece of stored evidence as the reader sees it: `{label, value, where, seen_at}`,
     all plain text."""
     where = pick(WHERE.get(item["where"], (item["where"], item["where"])), lang)
-    if item.get("source") == "sample" and not _own(item["where"]):
+    if item.get("source") == "sample" and not _alyrs(item["where"]):
         where = f"{where} ({pick(SAMPLE_NOTE, lang)})"
     elif item.get("source") == "google":
         # Read live on Google's public listing: Google's terms ask for "Google Maps" beside it.
