@@ -116,7 +116,8 @@ function ReceiptCard({ r, lang, sourceKind, personOf, onUndo, busy }: {
   const t = T2[lang];
   const t1 = T[lang];
   if (r.kind === "you") {
-    const steps: Step[] = [
+    const season = r.f.rule_id === "season_due";
+    const steps: Step[] = season ? [{ node: "you", title: t.doneYou, text: T4[lang].seasonReceipt }] : [
       { node: "you", title: t.doneYou, text: t.doneYouStep },
       r.f.status === "verified" ? { node: "ok", title: t.nextSaw, text: day(r.when, lang) } : { node: "wait", open: true, title: sourceKind === "manual" ? T4[lang].nextLook : t.nextWait, text: "" },
     ];
@@ -125,8 +126,8 @@ function ReceiptCard({ r, lang, sourceKind, personOf, onUndo, busy }: {
         <div className="d2s-rc-d"><b><Say lang={lang}>{day(r.when, lang)}</Say></b><Say lang={lang}>{r.f.location?.name ?? ""}</Say></div>
         <div className="d2s-rc-main"><h3><Say lang={lang}>{r.f.title}</Say></h3><Trail steps={steps} lang={lang} /></div>
         <div className="d2s-rc-st">
-          <StatePill tone={TONE[r.status]}>{r.status === "youMatches" ? t.stMatches : sourceKind === "manual" ? T4[lang].nextLook : t.stPending}</StatePill>
-          <small>{t.noUndoOutside}</small>
+          <StatePill tone={season ? "plain" : TONE[r.status]}>{season ? T4[lang].seasonState : r.status === "youMatches" ? t.stMatches : sourceKind === "manual" ? T4[lang].nextLook : t.stPending}</StatePill>
+          {season ? null : <small>{t.noUndoOutside}</small>}
         </div>
       </article>
     );

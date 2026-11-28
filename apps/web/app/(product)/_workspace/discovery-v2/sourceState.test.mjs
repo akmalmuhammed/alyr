@@ -8,7 +8,8 @@ import { resolveUi } from "../uiChoice.ts";
 import { confirmedFor } from "./adapter.ts";
 import { T } from "./copy.ts";
 import { T4 } from "./copy4.ts";
-import { receiptOf } from "./screens.ts";
+import { buildProof, receiptOf } from "./screens.ts";
+import { showsCount } from "./logic.ts";
 import { askFirst, opensOnSetup, readAddress, sourceStateOf } from "./sourceState.ts";
 
 const NB = " ";
@@ -132,4 +133,28 @@ test("with nothing decided, the foot speaks of decisions, so it never contradict
   assert.equal(T.en.since(0), "Nothing was approved or marked done since last week.");
   assert.ok(!/change/i.test(T.en.since(0)));
   assert.match(T.ar.since(0), /يُوافَق/);
+});
+
+test("the bar's count agrees with its noun: none, one, two, a few, many", () => {
+  const bar = (n, lang) => (n === 0 ? T[lang].noAsks : `${showsCount(n, lang) ? `${n} ` : ""}${T[lang].askWord(n)}`);
+  assert.deepEqual([0, 1, 2, 3].map((n) => bar(n, "en")), ["No asks waiting", "1 ask waiting", "2 asks waiting", "3 asks waiting"]);
+  assert.deepEqual([0, 1, 2, 3, 10, 11].map((n) => bar(n, "ar")),
+    ["لا قرارات بانتظارك", "قرار واحد بانتظارك", "قراران بانتظارك", "3 قرارات بانتظارك", "10 قرارات بانتظارك", "11 قراراً بانتظارك"]);
+});
+
+test("a season is the owner's word: never counted as matching, on Proof", () => {
+  const f = { id: "s", rule_id: "season_due", kind: "owner", status: "verified", last_seen_at: "2026-12-18T08:00:00Z" };
+  const v = buildProof([], [f]);
+  assert.equal(v.receipts.length, 1);
+  assert.equal(v.matches, 0);
+  assert.equal(buildProof([], [{ ...f, rule_id: "photos_few" }]).matches, 1);
+});
+
+test("the one open item is the ask card: a season in front, never a fan of one", () => {
+  const week = readFileSync(new URL("./ThisWeek.tsx", import.meta.url), "utf8");
+  assert.match(week, /const front = current \? null : owner\[0\] \?\? null;/);
+  assert.match(week, /owner=\{behind\}/);
+  assert.equal(T4.en.seasonDone, "My hours are set");
+  assert.equal(T4.ar.seasonDone, "ساعاتي مضبوطة");
+  for (const lang of ["en", "ar"]) assert.ok(!/check|الفحص/.test(T4[lang].seasonFoot), "no check sees a season's hours");
 });

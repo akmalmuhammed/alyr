@@ -27,7 +27,7 @@ export function ReceiptsList({ lang, rows, people, tally, checkedAt, checksHref,
 }) {
   const t = T[lang];
   const changes = rows.filter((r): r is Extract<ReceiptRow, { kind: "change" }> => r.kind === "change");
-  const matched = rows.length > 0 && allMatch(changes.map((r) => r.p)) && rows.every((r) => r.kind === "change" || r.f.status === "verified");
+  const matched = rows.length > 0 && allMatch(changes.map((r) => r.p)) && rows.every((r) => r.kind === "change" || (r.f.status === "verified" && r.f.rule_id !== "season_due"));
   const deciders = [...new Set(changes.map((r) => r.p.decided?.by ?? "").filter(Boolean))];
   const whoPeople: Person[] = deciders.map((name) => personFor(name, people));
   return (
@@ -52,10 +52,10 @@ export function ReceiptsList({ lang, rows, people, tally, checkedAt, checksHref,
                     <div className="d2-what"><Say lang={lang}>{r.f.title}</Say></div>
                     <div className="d2-who">
                       <span className="d2-actor"><Av tone="you" />{t.doneByYou}</span>
-                      <span className={`d2-pill${r.f.status === "verified" ? " d2-pill-ok" : ""}`}>{r.f.status === "verified" ? <><Ic name="check" size="xs" />{t.matchesNow}</> : recorded ? T4[lang].nextLook : t.pendingCheck}</span>
+                      <span className={`d2-pill${r.f.status === "verified" && r.f.rule_id !== "season_due" ? " d2-pill-ok" : ""}`}>{r.f.rule_id === "season_due" ? T4[lang].seasonState : r.f.status === "verified" ? <><Ic name="check" size="xs" />{t.matchesNow}</> : recorded ? T4[lang].nextLook : t.pendingCheck}</span>
                     </div>
                   </div>
-                  <div className="d2-act"><span className="d2-na">{t.madeOutside}</span></div>
+                  <div className="d2-act">{r.f.rule_id === "season_due" ? null : <span className="d2-na">{t.madeOutside}</span>}</div>
                 </li>
               );
             }

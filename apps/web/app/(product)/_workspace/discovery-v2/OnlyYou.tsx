@@ -92,7 +92,7 @@ export function OnlyYouList({ lang, items, busyId, onDone, recorded = false, onl
                 </div>
                 {onDone ? null : <p className="d2-small d2-muted">{t4.ownerMarks}</p>}
                 {onDone ? (
-                  <button className="d2-btn d2-btn-line d2-btn-sm" type="button" disabled={busyId !== null} onClick={() => onDone(f)}>{t.markChanged}</button>
+                  <button className="d2-btn d2-btn-line d2-btn-sm" type="button" disabled={busyId !== null} onClick={() => onDone(f)}>{f.rule_id === "season_due" ? t4.seasonDone : t.markChanged}</button>
                 ) : null}
               </div>
             </li>

@@ -282,7 +282,7 @@ export function buildProof(proposals: readonly Proposal[], doneFindings: readonl
   const oldest = receipts.length ? receipts[receipts.length - 1].when : null;
   return {
     receipts, counts, since: oldest,
-    matches: receipts.filter((r) => r.status === "matches" || r.status === "youMatches" || r.status === "fixed").length,
+    matches: receipts.filter((r) => r.status === "matches" || r.status === "fixed" || (r.kind === "you" && r.status === "youMatches" && r.f.rule_id !== "season_due")).length,
     deciders, byYou: counts.you > 0,
   };
 }

@@ -211,12 +211,77 @@ def test_a_tap_on_an_old_website_ask_in_whatsapp_says_it_is_the_owners_step(
     assert get(shop.owner, proposal_id)["status"] == "proposed"
 
 
-def test_a_check_up_that_closes_one_opens_the_next_at_once(shop):
-    """Not an hour later, at the sweep: the count on the screen is the same after a reload."""
-    owner_sql("update discovery_proposals set opened_at = null where tenant_id = $1 "
-              "and status = 'proposed'", shop.tenant_id)
-    old_ask(shop)
-    run_check_up(shop.owner)
+# ── the three open asks are filled whenever a place is free ─────────────────────────────
+
+
+def queue(shop) -> tuple[int, int]:
     block = shop.owner.get(f"{BASE}/asks").json()
-    waiting = len(block["open_asks"]) + len(block["also_noticed"])
-    assert len(block["open_asks"]) == min(3, waiting)
+    return len(block["open_asks"]), len(block["also_noticed"])
+
+
+def test_a_check_up_that_closes_asks_opens_the_next_at_once(shop):
+    """Live and in the review of #374: after the second check-up one ask was open and one "waits its
+    turn" with two places free, because the next one was only opened when the check-up had made a
+    new one."""
+    opened, waiting = queue(shop)
+    assert opened == 3 and waiting > 0
+    for _ in range(3):  # the sample's later stages close several of them
+        run_check_up(shop.owner)
+        opened, waiting = queue(shop)
+        assert opened == 3 or waiting == 0, (opened, waiting)
+
+
+def test_a_check_up_with_nothing_new_and_nothing_closed_still_fills_a_free_place(shop):
+    owner_sql("update discovery_proposals set opened_at = null where tenant_id = $1 "
+              "and status = 'proposed' and opened_at is not null", shop.tenant_id)
+    run_check_up(shop.owner)
+    opened, waiting = queue(shop)
+    assert opened == 3 or waiting == 0
+
+
+# ── "My hours are set" ──────────────────────────────────────────────────────────────────
+
+
+def season_shop(client_factory, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from alyr.modules.discovery import firstparty
+
+    shop = prepared_shop(client_factory, monkeypatch)
+    day = datetime.now(UTC).date() + timedelta(days=10)
+    monkeypatch.setattr(firstparty, "SEASONS",
+                        (firstparty.Season("national_day", day, 21, fixed=True),))
+    run_check_up(shop.owner)
+    found = [f for f in findings(shop.owner) if f["rule_id"] == "season_due"]
+    assert len(found) == 1
+    return shop, found[0], day
+
+
+def status_of(shop, finding) -> str:
+    return shop.owner.get(f"{BASE}/findings/{finding['id']}").json()["status"]
+
+
+def test_hours_said_to_be_set_for_a_season_are_not_asked_again(client_factory, monkeypatch):
+    from alyr.modules.discovery import firstparty
+
+    shop, season, day = season_shop(client_factory, monkeypatch)
+    done = shop.owner.post(f"{BASE}/findings/{season['id']}/status",
+                           json={"status": "owner_done"})
+    assert done.status_code == 200, done.text
+    run_check_up(shop.owner)
+    assert status_of(shop, season) == "owner_done"
+    block = shop.owner.get(f"{BASE}/asks").json()
+    assert not [i for i in block["open_asks"] + block["also_noticed"] if i["kind"] == "season"]
+    # another season is another question
+    monkeypatch.setattr(firstparty, "SEASONS", (
+        firstparty.Season("national_day", day, 21, fixed=True),
+        firstparty.Season("ramadan", day, 28)))
+    run_check_up(shop.owner)
+    assert status_of(shop, season) == "open"
+
+
+def test_a_season_said_to_be_set_frees_its_place_at_once(client_factory, monkeypatch):
+    shop, season, _ = season_shop(client_factory, monkeypatch)
+    shop.owner.post(f"{BASE}/findings/{season['id']}/status", json={"status": "owner_done"})
+    opened, waiting = queue(shop)
+    assert opened == 3 or waiting == 0

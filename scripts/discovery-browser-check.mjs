@@ -1190,7 +1190,7 @@ async function realOwner() {
   await ready(".dv-pfacts .dv-fact", "the confirmed details");
   check((await js("[...document.querySelectorAll('.dv-setsec > h2')].map(h => h.textContent.trim()).includes(" + norm(T0.messagesTitle) + ")")), "Settings loads from the real API");
   check((await count(".dv-pfacts")) === 5 && (await count(".dv-pfacts .dv-fact")) === 25, "five places, five details each");
-  const factsLooked = await js("[...document.querySelectorAll('.dv-pfacts')][4].innerText");
+  const factsLooked = await js("[...document.querySelectorAll('.dv-pfacts')][4].textContent");
   check(factsLooked.length > 0, "the confirmed details are drawn");
   const mgr = await count(".dv-mgr");
   log(`the branch-manager picker is ${mgr > 0 ? "drawn" : "not drawn (the API's places carry no managers)"}`);

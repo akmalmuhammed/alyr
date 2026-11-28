@@ -11,7 +11,7 @@ import { Hl, Ltr, Say } from "./parts";
 import { emptyBefore } from "./logic";
 import { EvidenceChip } from "./frame";
 
-export function WaitingFan({ lang, asks, owner, startIndex, of, open, onToggle, onApprove, onDecline, onWhy, onSkip, busyId, alone = false }: {
+export function WaitingFan({ lang, asks, owner, startIndex, of, open, onToggle, onApprove, onDecline, onWhy, onSkip, onSeasonDone, busyId }: {
   lang: D2Lang;
   asks: AskView[];
   owner: Finding[];
@@ -25,8 +25,8 @@ export function WaitingFan({ lang, asks, owner, startIndex, of, open, onToggle, 
   /** Absent for staff: only the owner or an admin sets a thing aside. */
   onSkip?: (f: Finding) => void;
   busyId: string | null;
-  /** No ticket is in front of these: they are all that waits, so they are not "more". */
-  alone?: boolean;
+  /** "My hours are set" on a season ask. Absent for staff. */
+  onSeasonDone?: (f: Finding) => void;
 }) {
   const t = T[lang];
   const count = asks.length + owner.length;
@@ -37,10 +37,10 @@ export function WaitingFan({ lang, asks, owner, startIndex, of, open, onToggle, 
   return (
     <>
       <button className="d2-waiting" type="button" aria-expanded={open} aria-controls="d2-fan" onClick={onToggle}>
-        <b><Say lang={lang}>{alone ? T4[lang].waitingAlone(count) : t.moreWaiting(count)}</Say></b> <span className="d2-waiting-names"><Say lang={lang}>{names}</Say></span>
+        <b><Say lang={lang}>{t.moreWaiting(count)}</Say></b> <span className="d2-waiting-names"><Say lang={lang}>{names}</Say></span>
         <span className="d2-chev" aria-hidden="true"><Ic name="down" size="sm" /></span>
       </button>
-      <div className="d2-fan" id="d2-fan" hidden={!open}>
+      <div className="d2-fan" id="d2-fan" hidden={!open} data-one={count === 1 ? "" : undefined}>
         {asks.map((a, i) => (
           <article className="d2-ticket d2-mini d2-cut" key={a.p.id} aria-labelledby={`d2-mini-${a.p.id}`}>
             <header className="d2-t-meta"><span className="d2-kind"><span className="d2-sq" aria-hidden="true" />{t.needsYou}</span><span className="d2-dot" aria-hidden="true">·</span><span><Say lang={lang}>{t.askOf(startIndex + i, of)}</Say></span></header>
@@ -58,7 +58,7 @@ export function WaitingFan({ lang, asks, owner, startIndex, of, open, onToggle, 
                 <button className="d2-why d2-why-sm" type="button" aria-haspopup="dialog" onClick={() => onWhy(a)}>{t.why}</button>
               </div>
             </div>
-            <footer className="d2-t-receipt"><Ic name="lock" size="sm" /><Say lang={lang}>{t.lockLine(a.where)}</Say></footer>
+            <footer className="d2-t-receipt"><Ic name="lock" size="sm" /><span><Say lang={lang}>{t.lockLine(a.where)}</Say></span></footer>
           </article>
         ))}
         {owner.map((f, i) => (
@@ -70,11 +70,12 @@ export function WaitingFan({ lang, asks, owner, startIndex, of, open, onToggle, 
               {/* A first-party ask (a season from ALYR's calendar) shows where it comes from. */}
               {f.evidence.length ? <div className="d2s-evs">{f.evidence.map((ev, i) => <EvidenceChip key={`${ev.label}-${i}`} ev={ev} lang={lang} />)}</div> : null}
               <div className="d2-t-actions">
-                <span className="d2-small d2-muted d2-grow">{f.what_happens}</span>
+                <span className="d2-small d2-muted d2-grow"><Say lang={lang}>{f.what_happens}</Say></span>
+                {onSeasonDone && f.rule_id === "season_due" ? <button className="d2-btn d2-btn-line d2-btn-sm" type="button" disabled={busyId !== null} onClick={() => onSeasonDone(f)}>{T4[lang].seasonDone}</button> : null}
                 {onSkip ? <button className="d2-btn d2-btn-quiet" type="button" disabled={busyId !== null} onClick={() => onSkip(f)}>{t.notNow}</button> : null}
               </div>
             </div>
-            <footer className="d2-t-receipt"><Ic name="person" size="sm" />{t.youDoReceipt}</footer>
+            <footer className="d2-t-receipt"><Ic name="person" size="sm" /><span><Say lang={lang}>{f.rule_id !== "season_due" ? t.youDoReceipt : onSeasonDone ? T4[lang].seasonFoot : T4[lang].ownerMarks}</Say></span></footer>
           </article>
         ))}
       </div>

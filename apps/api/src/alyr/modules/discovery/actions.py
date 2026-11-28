@@ -653,6 +653,7 @@ async def set_finding_status(conn: asyncpg.Connection, caller: Caller, args: dic
             await proposals.expire_for_finding(
                 conn, row["id"], "finding_done" if status == "owner_done" else "finding_skipped"
             )
+            await proposals.promote(conn, datetime.now().astimezone())  # its place is free
     fresh = await conn.fetchrow(f"{_FINDING} where f.id = $1", row["id"])
     return (await finding_views(conn, caller, lang, [fresh]))[0]
 

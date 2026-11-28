@@ -650,8 +650,9 @@ async def build_step(
                                                                     "system"),
         run_id=run["id"],
     )
-    if closed:
-        await promote(conn, now)  # a closed ask makes room for the next
+    # Whatever freed a place since the last one opened (a closed ask, a season marked done): the
+    # next one opens now, so the screen never says one waits its turn while a place is free.
+    await promote(conn, now)
     result.closed = closed
     return result
 

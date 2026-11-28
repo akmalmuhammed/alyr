@@ -511,3 +511,9 @@
 .d2-slot-dot { inline-size: var(--d2-s2h); block-size: var(--d2-s2h); flex: none; border-radius: 50%; border: var(--d2-rule) dashed var(--d2-line-strong); }
 .d2-evlines { display: grid; gap: var(--d2-s1); font-size: var(--d2-fs-body-sm); line-height: var(--d2-lh-body-sm); color: var(--d2-ink); }
 .d2s-ab-saved { font-size: var(--d2-fs-body-sm); color: var(--d2-chalk); }
+/* On a phone a long name wraps inside its chip, under the whole row. */
+@media (max-width: 48rem) {
+  .d2s-names.d2s-names-wide { grid-column: 1 / -1; }
+  .d2s-names li { max-inline-size: 100%; }
+  .d2s-names li .d2-ltr, .d2s-names li bdi { white-space: normal; overflow-wrap: anywhere; }
+}

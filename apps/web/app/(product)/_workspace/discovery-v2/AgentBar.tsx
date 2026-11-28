@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Mark } from "../shellParts";
 import { T, type D2Lang } from "./copy";
 import { Ic } from "./icons";
+import { showsCount } from "./logic";
 import { Kbd, Ltr, Say, dayTime } from "./parts";
 
 export function AgentBar({ lang, asks, latest, nextCheckAt, onSearch, onAsks, toast }: {
@@ -30,7 +31,7 @@ export function AgentBar({ lang, asks, latest, nextCheckAt, onSearch, onAsks, to
           </>
         ) : null}
         <button className="d2-seg" type="button" onClick={onAsks}>
-          <bdi className="d2-count">{asks.toLocaleString("en")}</bdi> <span>{t.asksWaiting}</span>
+          {showsCount(asks, lang) ? <><bdi className="d2-count">{asks.toLocaleString("en")}</bdi> </> : null}<span>{asks === 0 ? t.noAsks : t.askWord(asks)}</span>
         </button>
         {toast ? (
           <>
