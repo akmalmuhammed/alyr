@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { T, type D2Lang } from "./copy";
+import { T4 } from "./copy4";
 import type { PreviousTally, ViewState } from "./adapter";
 import type { Tally } from "./logic";
 import { Ic } from "./icons";
@@ -22,6 +23,12 @@ export type PageBriefProps = {
   onItsWay: string;
   checkedAt: string | null;
   recordedOn: string | null;
+  /** The source is what ALYR staff recorded: the check-up looked at that, never at the pages. */
+  recorded?: boolean;
+  /** Things only the owner can change: named when nothing is asked. */
+  yours?: number;
+  /** A person who may not change or mark them (staff): they are the owner's. */
+  staff?: boolean;
   sample: boolean;
   tally: Tally | null;
   previous: PreviousTally | null;
@@ -31,10 +38,11 @@ export function PageBrief(props: PageBriefProps) {
   const t = T[props.lang];
   const { lang, tally, previous } = props;
   const left = Math.max(0, props.count - props.decided);
-  const title = props.decided > 0 ? t.left(left) : t.needs(props.count);
+  const title = props.decided > 0 ? t.left(left) : props.count === 0 && props.yours ? (props.staff ? T4[lang].ownersCount(props.yours) : T4[lang].yours(props.yours)) : t.needs(props.count);
   let sub = "";
   if (props.decided > 0) sub = [left > 0 && props.remaining ? t.remaining(props.remaining) : "", props.onItsWay].filter(Boolean).join(" ");
   else if (props.state === "noRun" || props.state === "noConnection" || !props.checkedAt) sub = t.notChecked;
+  else if (props.recorded) sub = T4[lang].recordedChecked(day(props.checkedAt, lang), props.recordedOn ? day(`${props.recordedOn}T12:00:00Z`, lang) : "");
   else sub = [t.checked(day(props.checkedAt, lang), time(props.checkedAt, lang)), props.recordedOn ? t.recorded(day(props.recordedOn, lang)) : "", props.sample ? t.sampleSource : ""].filter(Boolean).join(" ");
   const match = tally ? t.matchOf(tally.measured) : null;
   const delta = tally && previous && previous.matched !== tally.matched ? (previous.matched < tally.matched ? t.upFrom(previous.matched, day(previous.at, lang)) : t.downFrom(previous.matched, day(previous.at, lang))) : null;

@@ -156,7 +156,7 @@ def test_evidence_that_found_something_has_no_sentence(shop):
 # ── no source connected ─────────────────────────────────────────────────────────────────
 
 
-def test_a_check_with_no_source_says_so_and_names_the_next_step(client_factory, monkeypatch):
+def test_a_check_with_no_source_says_so_and_who_sets_it_up(client_factory, monkeypatch):
     from discovery_support import discovery_shop
 
     shop = discovery_shop(client_factory, monkeypatch)
@@ -164,5 +164,6 @@ def test_a_check_with_no_source_says_so_and_names_the_next_step(client_factory, 
     assert answer.status_code in (400, 409, 422), answer.text
     body = answer.json()
     assert body["code"] == "no_connection"
-    assert "Setup" in body["detail"] and "Turn on Discovery" not in body["detail"]
-    assert "الإعداد" in body["message_ar"]
+    assert "ALYR sets it up with you" in body["detail"]  # P5: no step of the owner's starts it
+    assert "Turn on Discovery" not in body["detail"]
+    assert "ALYR" in body["message_ar"]

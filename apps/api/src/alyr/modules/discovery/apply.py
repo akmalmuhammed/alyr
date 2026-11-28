@@ -29,6 +29,7 @@ from alyr.modules.discovery.connectors.base import Change, Receipt, WriteError, 
 from alyr.modules.discovery.errors import DiscoveryError
 from alyr.modules.discovery.proposals import (
     APPLY_JOB,
+    OWNERS_OWN,
     Scope,
     _locked,
     channel_of,
@@ -202,6 +203,7 @@ async def apply_one(
         )
         if row is None:
             return "skipped"
+        website = row["target"] == OWNERS_OWN
         place = await conn.fetchrow(
             "select * from discovery_locations where id = $1", row["location_id"]
         )
@@ -212,6 +214,9 @@ async def apply_one(
         )
         stage = await stage_of(conn, row["connector_kind"])
         overrides = await load_overrides(conn)
+    if website:
+        # Approved before v0.3.29: ALYR writes nothing to an owner's website (DECISIONS #8).
+        return await _fail(db, tenant_id, proposal_id, "owner_step", notify)
     if not connected:
         return await _fail(db, tenant_id, proposal_id, "connector_off", notify)
     change = change_of(row, place)

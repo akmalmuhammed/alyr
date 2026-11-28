@@ -138,11 +138,23 @@ async def write(
     )
 
 
+def shown_text(fact: Fact) -> str:
+    """A phone as a person reads it ("+974 5555 0112", `proposal_words.format_number`), held
+    together by no-break spaces so a sentence never breaks it; a name or category as it is; "" for
+    hours (a screen words the days)."""
+    from alyr.modules.discovery.proposal_words import format_number
+
+    if fact.key in ("phone", "whatsapp"):
+        return format_number(fact.value.get("phone") or "", "\u00a0")
+    return "" if fact.key == "hours" else str(fact.value.get(fact.key) or "")
+
+
 def view(fact: Fact) -> dict:
     return {
         "location_id": str(fact.location_id),
         "key": fact.key,
         "value": fact.value,
+        "text": shown_text(fact),
         "source": fact.source,
         "confirmed_by_name": fact.confirmed_by_name,
         "confirmed_at": fact.confirmed_at.isoformat() if fact.confirmed_at else None,

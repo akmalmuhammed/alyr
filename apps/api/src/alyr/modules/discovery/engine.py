@@ -637,6 +637,17 @@ def _evidence(outcome: rules.Outcome, snapshot: Snapshot) -> list[dict]:
     return [item(e) for e in outcome.evidence]
 
 
+def _seasons(evidence) -> set[tuple[str, str]]:
+    """The seasons a `season_due` finding is about: (key, year). An announced date that moves by
+    days is the same season."""
+    out = set()
+    for item in evidence or []:
+        parts = str(item.get("value", "")).split(":")
+        if parts[0] == "~fp_season" and len(parts) > 2:
+            out.add((parts[1], parts[2][:4]))
+    return out
+
+
 def _recorded_after(snapshot: Snapshot, location_id: UUID | None) -> datetime | None:
     """When staff last recorded what this finding is about: its place's observation, or for a
     finding about the whole business the newest of any place."""
@@ -662,7 +673,8 @@ async def _save_findings(
     rows = {
         r["fingerprint"]: r
         for r in await conn.fetch(
-            "select id, fingerprint, status, updated_at from discovery_findings for update"
+            "select id, fingerprint, status, updated_at, evidence from discovery_findings "
+            "for update"
         )
     }
     new = kept = closed = 0
@@ -700,6 +712,11 @@ async def _save_findings(
             recorded = _recorded_after(snapshot, outcome.location_id)
             if recorded is not None and recorded <= before["updated_at"]:
                 status = "owner_done"  # no newer observation: nothing has looked again
+        if (before["status"] == "owner_done" and rule.id in proposals.SEASONAL_RULES
+                and _seasons(evidence) <= _seasons(before["evidence"])):
+            # No page shows that a season's hours are set: the owner's word stands for the seasons
+            # it was given for, and a newly due season asks again.
+            status = "owner_done"
         await conn.execute(
             "update discovery_findings set status = $2, evidence = $3, kind = $4, severity = $5, "
             "last_run_id = $6, last_seen_at = now(), observed = $7, "

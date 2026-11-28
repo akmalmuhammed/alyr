@@ -47,6 +47,10 @@ _ORDER = "case severity when 'high' then 0 when 'medium' then 1 else 2 end"
 # At most three open asks per business (DECISIONS #16, R5 "the firehose"); the rest are "Also
 # noticed" and wait their turn, the worst first, then the oldest. A seasonal ask (C's
 # `season_due`, an owner finding with no proposal) takes a place among the three.
+# ALYR writes nothing to an owner's own website (DECISIONS #8): no proposal may change one. Asks
+# made before that rule are closed (`expire_website`) and left out of every count and queue until
+# they are; Approve, "Change it" and the apply job refuse them.
+OWNERS_OWN = "website"
 OPEN_ASKS = 3
 SEASONAL_RULES = ("season_due",)
 # What "Change it" may change, and how (`edit_of`): hours in 30-minute steps per day, a phone
@@ -429,6 +433,8 @@ async def build(
             if fid == finding["id"] and ptype == "reply_to_review"
         )
         for draft in drafts:
+            if draft.target == OWNERS_OWN:
+                continue  # a website difference is the owner's step, whatever a source can write
             if scope is not None and not scope.covers(draft.location_id):
                 continue  # a branch manager prepares only their own place's changes
             key = (finding["id"],) + draft.key
@@ -503,8 +509,8 @@ async def promote(conn: asyncpg.Connection, now: datetime) -> list[UUID]:
     )
     opened = await conn.fetchval(
         "select count(*) from discovery_proposals where status = 'proposed' "
-        "and opened_at is not null and expires_at > $1",
-        now,
+        "and opened_at is not null and expires_at > $1 and target <> $2",
+        now, OWNERS_OWN,
     )
     free = OPEN_ASKS - seasonal - opened
     if free <= 0:
@@ -512,8 +518,9 @@ async def promote(conn: asyncpg.Connection, now: datetime) -> list[UUID]:
     rows = await conn.fetch(
         "update discovery_proposals set opened_at = $1, expires_at = $2, updated_at = now() "
         "where id in (select id from discovery_proposals where status = 'proposed' "
-        f"and opened_at is null order by {_ORDER}, proposed_at, id limit $3) returning id",
-        now, now + EXPIRES_AFTER, free,
+        f"and opened_at is null and target <> $4 order by {_ORDER}, proposed_at, id limit $3) "
+        "returning id",
+        now, now + EXPIRES_AFTER, free, OWNERS_OWN,
     )
     return [r["id"] for r in rows]
 
@@ -526,11 +533,11 @@ async def queue_rows(conn: asyncpg.Connection, scope: Scope, now: datetime) -> t
     places = None if scope.everywhere else list(scope.places)
     rows = await conn.fetch(
         f"{_PROPOSAL} where p.status = 'proposed' "
-        "and (p.opened_at is null or p.expires_at > $1) "
+        "and (p.opened_at is null or p.expires_at > $1) and p.target <> $3 "
         "and ($2::uuid[] is null or p.location_id = any($2)) "
         "order by case p.severity when 'high' then 0 when 'medium' then 1 else 2 end, "
         "p.proposed_at, p.id",
-        now, places,
+        now, places, OWNERS_OWN,
     )
     seasons = await conn.fetch(
         "select f.*, l.name as place_name, l.name_ar as place_name_ar from discovery_findings f "
@@ -615,6 +622,16 @@ async def expire_due(conn: asyncpg.Connection, now: datetime) -> int:
     return await expire(conn, ids, "time") if ids else 0
 
 
+async def expire_website(conn: asyncpg.Connection) -> int:
+    """Close every waiting proposal that would change the owner's own website (asks from before
+    v0.3.29): the difference is the owner's step (`website_steps`), so the ask is replaced by it.
+    Called by the hourly sweep and by each check-up; a second call finds none."""
+    ids = [r["id"] for r in await conn.fetch(
+        "select id from discovery_proposals where status = 'proposed' and target = $1", OWNERS_OWN
+    )]
+    return await expire(conn, ids, "owner_step") if ids else 0
+
+
 # ── the check-up's two steps ────────────────────────────────────────────────────────────
 
 
@@ -623,7 +640,7 @@ async def build_step(
 ) -> Result:
     """`proposals.build`: close what the check-up no longer finds, then make the proposals every
     open finding calls for."""
-    closed = await expire_closed_findings(conn)
+    closed = await expire_website(conn) + await expire_closed_findings(conn)
     findings = await conn.fetch(
         "select * from discovery_findings where status = 'open' "
         "order by case severity when 'high' then 0 when 'medium' then 1 else 2 end, created_at, id"
@@ -633,6 +650,9 @@ async def build_step(
                                                                     "system"),
         run_id=run["id"],
     )
+    # Whatever freed a place since the last one opened (a closed ask, a season marked done): the
+    # next one opens now, so the screen never says one waits its turn while a place is free.
+    await promote(conn, now)
     result.closed = closed
     return result
 
@@ -715,8 +735,9 @@ def _can(row, caller: Caller, scope: Scope, now: datetime, undoable: bool) -> di
     # An "Also noticed" proposal (not opened yet) waits its turn: its 14 days have not started.
     open_ = status == "proposed" and (row["opened_at"] is None or row["expires_at"] > now)
     retry = status == "failed" and row["apply_attempts"] < RETRY_LIMIT
+    ours = row["target"] != OWNERS_OWN
     return {
-        "approve": bool(mine and person_may_decide(caller) and (open_ or retry)),
+        "approve": bool(ours and mine and person_may_decide(caller) and (open_ or retry)),
         "decline": bool(mine and (open_ or status == "failed")),
         "undo": bool(
             mine and status == "applied" and row["undo_until"] and row["undo_until"] > now
@@ -1018,9 +1039,9 @@ async def list_for(
     if person_may_decide(caller):
         waiting = await conn.fetchval(
             "select count(*) from discovery_proposals where status = 'proposed' "
-            "and (opened_at is null or expires_at > $1) "
+            "and (opened_at is null or expires_at > $1) and target <> $3 "
             "and ($2::uuid[] is null or location_id = any($2))",
-            now, places,
+            now, places, OWNERS_OWN,
         )
     reviews = await _reviews_of(conn, rows)
     extra = await extras_for(conn, rows)
@@ -1054,22 +1075,22 @@ async def overview_block(conn: asyncpg.Connection, caller: Caller, scope: Scope,
     places = None if scope.everywhere else list(scope.places)
     counts = await conn.fetchrow(
         "select count(*) filter (where status = 'proposed' "
-        "and (opened_at is null or expires_at > $1)) as waiting, "
+        "and (opened_at is null or expires_at > $1) and target <> $3) as waiting, "
         "count(*) filter (where status = 'approved') as approved, "
         "count(*) filter (where status = 'failed') as failed from discovery_proposals "
         "where ($2::uuid[] is null or location_id = any($2))",
-        now, places,
+        now, places, OWNERS_OWN,
     )
     next_row = None
     if person_may_decide(caller):
         next_row = await conn.fetchrow(
             f"{_PROPOSAL} where p.status = 'proposed' "
-            "and (p.opened_at is null or p.expires_at > $1) "
+            "and (p.opened_at is null or p.expires_at > $1) and p.target <> $3 "
             "and ($2::uuid[] is null or p.location_id = any($2)) "
             "order by (p.opened_at is null), "
             "case p.severity when 'high' then 0 when 'medium' then 1 else 2 end, "
             "p.proposed_at, p.id limit 1",
-            now, places,
+            now, places, OWNERS_OWN,
         )
     return {
         "waiting": counts["waiting"], "approved": counts["approved"], "failed": counts["failed"],
@@ -1258,6 +1279,8 @@ def _check_open(row: asyncpg.Record, given_hash: str | None) -> None:
     status = row["status"]
     if status in ("declined", "expired", "undone"):
         raise DiscoveryError("proposal_closed", 409)
+    if row["target"] == OWNERS_OWN and status in ("proposed", "failed"):
+        raise DiscoveryError("owner_step", 409)
     if given_hash != row["change_hash"]:
         raise DiscoveryError("proposal_changed", 409)
 
@@ -1298,6 +1321,8 @@ def edit_kind(row) -> str | None:
     (a name or a category: only values the owner confirmed), or None (a WhatsApp link follows the
     confirmed number; a review reply is a fixed text)."""
     field_ = row["change"]["field"]
+    if row["target"] == OWNERS_OWN:
+        return None
     if row["type"] == "reply_to_review" or field_ not in ("hours", "phone", "name", "category"):
         return None
     return {"hours": "hours", "phone": "phone"}.get(field_, "choice")

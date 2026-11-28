@@ -158,3 +158,31 @@ def test_the_overview_sentence_counts_by_rule_in_both_languages():
         "أمران في قائمتك، منها أمران عاليا الأولوية.")
     assert words.overview_headline(5, 1, True, "ar") == (
         "5 أمور في قائمتك، منها أمر واحد عالي الأولوية.")
+
+
+THIRD_PERSON = re.compile(
+    r"\bthe owner\b|\bthe manager\b|\bowner or\b|المالك|صاحب المحل|يحدد |يطالب |يؤكد المالك", re.I)
+
+
+def test_every_step_shown_to_the_owner_speaks_to_you():
+    """The owner's own screen says "you" (review of #374): a step, why it matters, what happens and
+    the evidence's label never speak of "the owner" to the owner."""
+    from alyr.modules.discovery import words_firstparty as fpw
+
+    said = [pair for rule in (words.RULE_WORDS | fpw.RULE_WORDS).values()
+            for key in ("title", "why", "what_happens", "what_is_needed") for pair in [rule[key]]]
+    said += [words.HAND_WHAT_HAPPENS, *words.HAND_WHAT_HAPPENS_BY_RULE.values()]
+    said += [*words.LABELS.values(), *fpw.LABELS.values()]
+    assert len(said) > 60
+    for pair in said:
+        for text in pair:
+            assert not THIRD_PERSON.search(text), text
+
+
+def test_every_step_is_something_to_do():
+    from alyr.modules.discovery import words_firstparty as fpw
+
+    for rule_id, rule in (words.RULE_WORDS | fpw.RULE_WORDS).items():
+        en, ar = rule["what_is_needed"]
+        assert en.strip() and ar.strip(), rule_id
+        assert not en.startswith(("The owner", "The person")), en

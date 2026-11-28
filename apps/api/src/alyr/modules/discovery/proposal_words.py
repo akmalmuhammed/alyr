@@ -129,6 +129,11 @@ FAILURES: dict[str, dict[str, tuple[str, str]]] = {
         "reason": ("The source refused the change.", "رفض المصدر التعديل."),
         "next": ("", ""),
     },
+    "owner_step": {
+        "reason": ("ALYR does not change your own website, so this one is your step.",
+                   "لا تغيّر ALYR موقعك بنفسها، لذلك هذه خطوة تقوم بها أنت."),
+        "next": ("The exact text is on This week.", "النص المطلوب في «هذا الأسبوع»."),
+    },
     "apply_gave_up": {
         "reason": ("The change could not be applied after several tries.",
                    "تعذّر تطبيق التعديل بعد عدة محاولات."),
@@ -208,6 +213,9 @@ HISTORY: dict[str, tuple[str, str]] = {
     "proposal.expire.superseded": (
         "A newer change replaced it. Nothing was applied.",
         "حلّ محلّه تعديل أحدث. لم يُطبَّق شيء."),
+    "proposal.expire.owner_step": (
+        "Replaced by your step: ALYR does not change your website. Nothing was applied.",
+        "حلّت محلّه خطوة تقوم بها أنت: لا تغيّر ALYR موقعك. لم يُطبَّق شيء."),
     "proposal.apply": ("The change was applied.", "طُبّق التعديل."),
     "proposal.fail": ("The change was not applied: {reason}", "لم يُطبَّق التعديل: {reason}"),
     "proposal.undo": ("{name} undid this change.", "تراجع {name} عن هذا التعديل."),
@@ -313,6 +321,11 @@ REPLY: dict[str, tuple[str, str]] = {
         "Okay. It stays in your workspace under Proposals until {date}.",
         "حسناً. يبقى في مساحة العمل ضمن التعديلات المقترحة حتى {date}."),
     "closed": ("This change is closed. Nothing was applied.", "أُغلق هذا التعديل. لم يُطبَّق شيء."),
+    "owner_step": (
+        "ALYR does not change your website, so this one is your step. Nothing was changed. The "
+        "exact text is in your workspace.",
+        "لا تغيّر ALYR موقعك، لذلك هذه خطوة تقوم بها أنت. لم يتغير شيء. النص المطلوب في مساحة "
+        "العمل."),
     "other_branch": (
         "That change belongs to another branch. The owner approves it.",
         "هذا التعديل يخص فرعاً آخر. يوافق عليه صاحب المحل."),

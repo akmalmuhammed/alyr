@@ -3,6 +3,7 @@
 // `node --test`. Nothing here invents a value: a check that was not measured is never a match or a
 // difference and is left out of every "N of M"; a count is only ever a count of what the API sent.
 
+import { T4 } from "./copy4.ts";
 import { DAYS, type CheckState, type ChecksAnswer, type ChecksRow, type DayKey, type Evidence, type Fact, type Finding, type Place, type Proposal } from "../discoveryApi.ts";
 import type { AnswerGroup, AnswerItem, AnswersAnswer, ChecksBlock, CitedHost, Pack } from "./api2.ts";
 import type { D2Lang } from "./copy.ts";
@@ -103,7 +104,8 @@ export function buildChecks(input: {
   const own = new Set(checks.rules.filter((r) => r.first_party).map((r) => r.id));
   const famRules = new Set(checks.rules.filter((r) => !r.first_party && r.pack && r.pack !== "core").map((r) => r.id));
   const many = checks.places.length > 1;
-  const waitingFindings = new Set(input.waiting.filter((p) => p.status === "proposed").map((p) => p.finding_id));
+  // A website difference is the owner's step (DECISIONS #8): an old ask for it is never one to see.
+  const waitingFindings = new Set(input.waiting.filter((p) => p.status === "proposed" && p.target !== "website").map((p) => p.finding_id));
   const open = findings.filter((f) => f.status === "open");
   const findingFor = (rule: string, placeId: string | null) =>
     open.find((f) => f.rule_id === rule && (f.location?.id ?? null) === placeId) ?? (placeId === null || !many ? open.find((f) => f.rule_id === rule) ?? null : null);
@@ -211,9 +213,9 @@ export const filterRows = (rows: readonly CheckRowView[], filter: CheckFilter): 
 
 // ── Proof ──────────────────────────────────────────────
 
-export type ReceiptKind = "approved" | "you" | "fixed" | "changed" | "undone" | "expired" | "declined";
+export type ReceiptKind = "approved" | "you" | "fixed" | "changed" | "step" | "undone" | "expired" | "declined";
 export type ReceiptFilter = "all" | ReceiptKind;
-export type ReceiptStatus = "matches" | "sent" | "notMatching" | "approved" | "failed" | "undone" | "expired" | "declined" | "fixed" | "changed" | "youMatches" | "youPending";
+export type ReceiptStatus = "matches" | "sent" | "notMatching" | "approved" | "failed" | "undone" | "expired" | "declined" | "fixed" | "changed" | "step" | "youMatches" | "youPending";
 
 /** A receipt of a proposal (approved, undone, expired, fixed, changed or not now). */
 export type ChangeReceipt = { kind: Exclude<ReceiptKind, "you">; id: string; p: Proposal; status: ReceiptStatus; when: string | null };
@@ -235,6 +237,8 @@ export function receiptOf(p: Proposal): Receipt | null {
       case "finding_gone": return { kind: "fixed", id: p.id, p, status: "fixed", when };
       case "finding_skipped": return { kind: "declined", id: p.id, p, status: "declined", when };
       case "edited": return { kind: "changed", id: p.id, p, status: "changed", when };
+      // It would have changed the owner's own website: ALYR does not, so it is their step now.
+      case "owner_step": return { kind: "step", id: p.id, p, status: "step", when };
       default: return { kind: "expired", id: p.id, p, status: "expired", when };
     }
   }
@@ -268,7 +272,7 @@ export function buildProof(proposals: readonly Proposal[], doneFindings: readonl
     .filter((f) => f.status === "owner_done" || (f.status === "verified" && f.kind === "owner"))
     .map((f) => ({ kind: "you", id: f.id, f, status: f.status === "verified" ? "youMatches" : "youPending", when: f.last_seen_at }));
   const receipts = [...fromProposals, ...yours].sort((a, b) => ms(b.when) - ms(a.when));
-  const counts: Record<ReceiptFilter, number> = { all: receipts.length, approved: 0, you: 0, fixed: 0, changed: 0, undone: 0, expired: 0, declined: 0 };
+  const counts: Record<ReceiptFilter, number> = { all: receipts.length, approved: 0, you: 0, fixed: 0, changed: 0, step: 0, undone: 0, expired: 0, declined: 0 };
   for (const r of receipts) counts[r.kind] += 1;
   const deciders: string[] = [];
   for (const r of [...receipts].reverse()) {
@@ -278,7 +282,7 @@ export function buildProof(proposals: readonly Proposal[], doneFindings: readonl
   const oldest = receipts.length ? receipts[receipts.length - 1].when : null;
   return {
     receipts, counts, since: oldest,
-    matches: receipts.filter((r) => r.status === "matches" || r.status === "youMatches" || r.status === "fixed").length,
+    matches: receipts.filter((r) => r.status === "matches" || r.status === "fixed" || (r.kind === "you" && r.status === "youMatches" && r.f.rule_id !== "season_due")).length,
     deciders, byYou: counts.you > 0,
   };
 }
@@ -447,6 +451,6 @@ export function knownFacts(input: { place: Place | null; facts: readonly Fact[];
   const category = factText(confirmed("category"));
   if (category) out.push({ key: "category", label: t.fCategory, value: category, prov: who("category") });
   const source = t.sourceKinds[input.sourceKind.startsWith("google") ? "google" : input.sourceKind];
-  if (source) out.push({ key: "source", label: t.fSource, value: source, prov: "source" });
+  if (source) out.push({ key: "source", label: input.sourceKind === "manual" ? T4[input.lang].factFrom : t.fSource, value: source, prov: "source" });
   return out;
 }

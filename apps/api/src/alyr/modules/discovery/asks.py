@@ -208,14 +208,14 @@ async def send_due(conn: asyncpg.Connection, outbound, now: datetime | None = No
             continue  # one open ask at a time
         row = await conn.fetchrow(
             f"{proposals._PROPOSAL} where p.status = 'proposed' and p.opened_at is not null "
-            "and p.expires_at > $1 "
+            "and p.expires_at > $1 and p.target <> $6 "
             "and not exists (select 1 from discovery_asks a where a.proposal_id = p.id "
             "and a.contact_id = $2) "
             "and (p.proposed_by is distinct from $3 or p.proposed_at <= $4) "
             "and ($5::uuid[] is null or p.location_id = any($5)) "
             f"order by {_SEVERITY}, p.proposed_at, p.id limit 1",
             now + NEEDS_DAYS_LEFT, person["id"], person["user_id"], now - timedelta(hours=1),
-            None if scope.everywhere else list(scope.places),
+            None if scope.everywhere else list(scope.places), proposals.OWNERS_OWN,
         )
         if row is None:
             continue
@@ -409,6 +409,8 @@ async def handle_reply(
         except DiscoveryError as error:
             if error.code in ("proposal_closed", "retry_limit"):
                 return say("closed")
+            if error.code == "owner_step":
+                return say("owner_step")
             if error.code in ("not_found", "forbidden"):
                 return say("other_branch")
             return say("gone")
@@ -446,6 +448,8 @@ async def handle_reply(
         )
         back = datetime.now(UTC) + proposals.COOL_OFF
         return say("not_now", date=pw.shop_date(back, tz, lang))
+    if row["target"] == proposals.OWNERS_OWN:
+        return say("owner_step")  # an ask from before v0.3.29: nothing to approve or change here
     if tap == "change":
         # The ask stays open while the person changes it in the workspace (no second ask meanwhile).
         await conn.execute(

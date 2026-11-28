@@ -17,6 +17,8 @@ export const NS = {
     demo: "Demo",
     accountViews: { account: "Your account", privacy: "Data and privacy" },
     topBar: "Top bar",
+    // A section whose product is not on has no entry in the navigation to take its name from.
+    sections: { discovery: "Discovery" } as Record<string, string>,
   },
   ar: {
     skip: "انتقل إلى الصفحة",
@@ -30,5 +32,6 @@ export const NS = {
     demo: "عرض تجريبي",
     accountViews: { account: "حسابك", privacy: "البيانات والخصوصية" },
     topBar: "الشريط العلوي",
+    sections: { discovery: "الاكتشاف" } as Record<string, string>,
   },
 } satisfies Record<Lang, unknown>;
