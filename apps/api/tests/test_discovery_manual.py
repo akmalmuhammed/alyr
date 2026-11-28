@@ -628,7 +628,10 @@ def test_the_overview_for_staff_carries_the_places_their_history_and_the_last_ru
     assert view["last_run"]["status"] == "done"
     # the business's own screens still work on it: the matrix reads the run's checks
     checks = biz.owner.get("/api/discovery/checks").json()
-    assert checks["measured"] is True and len(checks["rules"]) == len(engine.ALL_RULES)
+    assert checks["measured"] is True
+    # every check but the delivery apps', which only the families that deliver have (`gulf.py`)
+    assert [r["id"] for r in checks["rules"]] == [
+        r.id for r in engine.ALL_RULES if r.id != "app_hours"]
 
 
 def test_turning_the_source_on_while_a_check_up_runs_is_refused(client_factory, monkeypatch):
