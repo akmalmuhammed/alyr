@@ -223,13 +223,13 @@ export function GulfCards({ lang, apps, seasons, onApps, onSeasons }: { lang: D2
 /** The season card's `hours` slot: the hours of the season being asked about, written down per place. */
 export function SeasonHours({ lang, onAnswered }: { lang: D2Lang; onAnswered: () => void }) {
   const [data, setData] = useState<Seasons | null>(null);
+  // What was asked when the card opened stays on it, with its answer, until the card closes.
+  const [keys, setKeys] = useState<string[]>([]);
   useEffect(() => {
     let alive = true;
     gulf.seasons(lang).then((v) => { if (alive) { setData(v); setKeys(v.seasons.filter((s) => s.asked).map(keyOf)); } }).catch(() => undefined);
     return () => { alive = false; };
   }, [lang]);
-  // What was asked when the card opened stays on it, with its answer, until the card closes.
-  const [keys, setKeys] = useState<string[]>([]);
   const asked = data?.seasons.filter((s) => s.asked || keys.includes(keyOf(s))) ?? [];
   if (!data || !asked.length) return null;
   const saved = (next: Seasons) => { setData(next); if (!next.seasons.some((s) => s.asked)) onAnswered(); };
