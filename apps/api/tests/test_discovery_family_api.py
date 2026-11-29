@@ -257,7 +257,9 @@ def test_a_difference_is_the_owner_s_step_with_the_shop_s_own_link_and_no_propos
     assert item["kind"] == "owner" and item["proposals_waiting"] == 0
     slug = owner_sql("select slug from tenants where id = $1", shop.tenant_id)[0]["slug"]
     assert any(e["value"].endswith(f"/b/{slug}") for e in item["evidence"])
-    assert all("sample" in e["where"] for e in item["evidence"])
+    # what the made-up site showed is marked as a sample (the shop's own page is its own)
+    assert all("sample" in e["where"] for e in item["evidence"] if "Website" in e["where"])
+    assert item["what_is_needed"].startswith("Add the link shown here to your website")
     made = owner_sql("select count(*) as n from discovery_proposals p join discovery_findings f "
                      "on f.id = p.finding_id where p.tenant_id = $1 and f.rule_id = any($2)",
                      shop.tenant_id, list(family_rules.RULE_BY_ID))

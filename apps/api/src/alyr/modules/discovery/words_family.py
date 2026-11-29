@@ -24,8 +24,8 @@ _NOTHING = (
     "التالي يُغلق هذا البند.",
 )
 _ADD_LINK = (
-    "The owner, or the person who looks after the website, adds the link shown here.",
-    "يضيف المالك، أو من يتولى الموقع الإلكتروني، الرابط المذكور هنا.",
+    "Add the link shown here to your website, or ask whoever looks after it.",
+    "أضف الرابط المذكور هنا إلى موقعك، أو اطلب ذلك ممن يتولاه.",
 )
 
 # rule id -> (title, rule, why, what_happens, what_is_needed), each (English, Arabic).
@@ -47,8 +47,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "what_happens": _NOTHING,
         "what_is_needed": (
-            "The owner, or the person who looks after the website, adds a link to the menu.",
-            "يضيف المالك، أو من يتولى الموقع الإلكتروني، رابطاً إلى قائمة الطعام.",
+            "Add a link to your menu to your website, or ask whoever looks after it.",
+            "أضف رابط قائمة الطعام إلى موقعك، أو اطلب ذلك ممن يتولاه.",
         ),
     },
     "order_link": {
@@ -106,9 +106,9 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "what_happens": _NOTHING,
         "what_is_needed": (
-            "The owner, or the person who looks after the website, lists the services by the names "
-            "customers book them by.",
-            "يذكر المالك، أو من يتولى الموقع الإلكتروني، الخدمات بالأسماء التي يحجزها بها العملاء.",
+            "List your services on your website by the names customers book them by, or ask "
+            "whoever looks after it.",
+            "اذكر خدماتك في موقعك بالأسماء التي يحجزها بها العملاء، أو اطلب ذلك ممن يتولاه.",
         ),
     },
     "areas_shown": {
@@ -117,10 +117,9 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
             "لا يذكر الموقع الإلكتروني أياً من المناطق التي تصلها الخدمة",
         ),
         "rule": (
-            "every page of the website was looked at, and no area name is written there as the "
-            "owner set it in ALYR",
-            "شمل الفحص كل صفحات الموقع الإلكتروني، ولم يظهر فيها اسم أي منطقة كما حددها المالك في "
-            "ALYR",
+            "every page of the website was looked at, and no area name is written there as "
+            "you set it in ALYR",
+            "شمل الفحص كل صفحات الموقع الإلكتروني، ولم يظهر فيها اسم أي منطقة كما حددتها في ALYR",
         ),
         "why": (
             "A customer who needs someone to come first checks whether the business comes to "
@@ -129,18 +128,18 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "what_happens": _NOTHING,
         "what_is_needed": (
-            "The owner, or the person who looks after the website, lists the areas served.",
-            "يذكر المالك، أو من يتولى الموقع الإلكتروني، المناطق التي تصلها الخدمة.",
+            "List the areas you serve on your website, or ask whoever looks after it.",
+            "اذكر في موقعك المناطق التي تصلها خدمتك، أو اطلب ذلك ممن يتولاه.",
         ),
     },
     "callout_hours": {
         "title": (
-            "The website's hours are not the hours the owner confirmed",
-            "الساعات في الموقع الإلكتروني ليست الساعات التي أكدها المالك",
+            "The website's hours are not the hours you confirmed",
+            "الساعات في الموقع الإلكتروني ليست الساعات التي أكدتها",
         ),
         "rule": (
-            "the website shows other hours than the ones the owner confirmed in ALYR, or none",
-            "يعرض الموقع الإلكتروني ساعات غير التي أكدها المالك في ALYR، أو لا يعرض أي ساعات",
+            "the website shows other hours than the ones you confirmed in ALYR, or none",
+            "يعرض الموقع الإلكتروني ساعات غير التي أكدتها في ALYR، أو لا يعرض أي ساعات",
         ),
         "why": (
             "A customer with a job that cannot wait calls whoever says they come at that hour.",
@@ -148,10 +147,8 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "what_happens": _NOTHING,
         "what_is_needed": (
-            "The owner, or the person who looks after the website, writes the confirmed hours on "
-            "it, or the owner confirms other hours in ALYR.",
-            "يكتب المالك، أو من يتولى الموقع الإلكتروني، الساعات المؤكدة فيه، أو يؤكد المالك "
-            "ساعات أخرى في ALYR.",
+            "Write the hours you confirmed on your website, or confirm other hours in ALYR.",
+            "اكتب في موقعك الساعات التي أكدتها، أو أكّد ساعات أخرى في ALYR.",
         ),
     },
     "catalogue_link": {
@@ -190,9 +187,9 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "what_happens": _NOTHING,
         "what_is_needed": (
-            "The owner, or the person who looks after the website, adds a phone number, a form or "
-            "a WhatsApp link.",
-            "يضيف المالك، أو من يتولى الموقع الإلكتروني، رقم هاتف أو نموذجاً أو رابط واتساب.",
+            "Add a phone number, a form or a WhatsApp link to your website, or ask whoever looks "
+            "after it.",
+            "أضف إلى موقعك رقم هاتف أو نموذجاً أو رابط واتساب، أو اطلب ذلك ممن يتولاه.",
         ),
     },
     "delivery_page": {
@@ -213,9 +210,9 @@ RULE_WORDS: dict[str, dict[str, tuple[str, str]]] = {
         ),
         "what_happens": _NOTHING,
         "what_is_needed": (
-            "The owner, or the person who looks after the website, adds a page with the delivery "
-            "and returns terms.",
-            "يضيف المالك، أو من يتولى الموقع الإلكتروني، صفحة بشروط التوصيل والإرجاع.",
+            "Add a page with your delivery and returns terms to your website, or ask whoever "
+            "looks after it.",
+            "أضف إلى موقعك صفحة بشروط التوصيل والإرجاع، أو اطلب ذلك ممن يتولاه.",
         ),
     },
 }
