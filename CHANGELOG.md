@@ -5,6 +5,7 @@ that changes behaviour; internal-only work can be grouped. Versions follow phase
 (`0.<phase>.<n>`), tagged on main when a phase demo works (docs/hygiene.md).
 
 ## Unreleased
+- Internal: the tests of the Sunday report's spread queue a coming week instead of the week of 1 Nov 2026 and read that week's job only: once its Sunday had passed the app under test ran the report and the weeks after it, and the test read whichever row came first (failed in CI on 28 Nov 2026; nothing in the product changed).
 
 ## v0.3.29 (28 Nov 2026)
 - Discovery 2.0, the redesigned owner screens, behind `?ui=2` (the classic screens stay the default): This week, Why, Checks, Answers, Proof and Set up in English and Arabic (the Arabic a draft until ALY-66), with the life of each change, a week chart of the business's own orders and bookings, a plain sentence for every check, folded matches and not-measured rows, phone numbers formatted as "+974 5555 0101", and the owner's full name in the sidebar (#359, #361, #365, #370, #372, #373).
