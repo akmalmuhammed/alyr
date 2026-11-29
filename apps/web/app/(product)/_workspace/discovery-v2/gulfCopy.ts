@@ -16,7 +16,7 @@ export type GulfCopy = {
   appsTitle: string; appsSub: (days: number) => string; needHours: string; record: string; recordAgain: string; remove: string;
   notRecorded: string; old: (days: number) => string; lookedOn: string; saveApp: (app: string) => string; appSaved: string; appRemoved: string;
   about: (action: string, app: string) => string;
-  weekLabel: string; weekHint: string; spread: string; closed: string;
+  weekLabel: string; dayLabel: string; daysLabel: string; weekHint: string; spread: (day: string) => string; closed: string;
   opensOn: (day: string) => string; closesOn: (day: string) => string; cancel: string; badTime: string; sameTime: string; allClosed: string; failed: string;
   days: Record<DayKey, string>;
 };
@@ -25,7 +25,7 @@ export const TG: Record<D2Lang, GulfCopy> = {
   en: {
     seasonTitle: "Your hours in the season",
     seasonSub: "Write the hours down only if they change. ALYR compares your listing with them while the season lasts, and with your usual hours before and after it. Nothing is changed for you.",
-    same: "Back to the usual hours", change: "Write the season's hours", changeAgain: "Change the hours", saving: "Saving",
+    same: "Same as usual", change: "Write the hours", changeAgain: "Change the hours", saving: "Saving",
     seasonSave: "Confirm these hours", seasonSaved: "Confirmed.",
     lastDay: "Last day of these hours", lastDayHint: "They start on the first day announced.",
     asked: "Waiting for you", answered: "Confirmed",
@@ -36,8 +36,8 @@ export const TG: Record<D2Lang, GulfCopy> = {
     notRecorded: "Nothing recorded", old: (days) => `Recorded over ${counted(days, DAY, "en")} ago: not compared`,
     lookedOn: "The day you looked", saveApp: (app) => `Save the hours on ${app}`, appSaved: "Saved. The next check compares them.", appRemoved: "Taken off.",
     about: (action, app) => `${action}: ${app}`,
-    weekLabel: "Hours of the week", weekHint: "24-hour times, like 10:00 and 23:00. A closing time after midnight is fine, like 02:00.",
-    spread: "Use Saturday's hours every day", closed: "Closed",
+    weekLabel: "Hours of the week", dayLabel: "Hours of the day", daysLabel: "Hours of these days", weekHint: "24-hour times, like 10:00 and 23:00. A closing time after midnight is fine, like 02:00.",
+    spread: (day) => `Use ${day}'s hours on every day`, closed: "Closed",
     opensOn: (day) => `${day}, opens`, closesOn: (day) => `${day}, closes`, cancel: "Cancel",
     badTime: "Write both times, like 10:00 and 23:00.", sameTime: "The two times are the same.", allClosed: "At least one day is open.", failed: "It was not saved. Try again.",
     days: { sat: "Saturday", sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday" },
@@ -45,7 +45,7 @@ export const TG: Record<D2Lang, GulfCopy> = {
   ar: {
     seasonTitle: "ساعاتك في الموسم",
     seasonSub: "اكتب الساعات فقط إن كانت ستتغير. تقارن ALYR صفحتك بها خلال الموسم، وبساعاتك المعتادة قبله وبعده. ولا يتغير شيء نيابةً عنك.",
-    same: "العودة إلى الساعات المعتادة", change: "اكتب ساعات الموسم", changeAgain: "غيّر الساعات", saving: "جارٍ الحفظ",
+    same: "كالمعتاد", change: "اكتب الساعات", changeAgain: "غيّر الساعات", saving: "جارٍ الحفظ",
     seasonSave: "أكّد هذه الساعات", seasonSaved: "تأكّدت.",
     lastDay: "آخر يوم لهذه الساعات", lastDayHint: "تبدأ من أول يوم مُعلن.",
     asked: "بانتظارك", answered: "مؤكَّدة",
@@ -56,8 +56,8 @@ export const TG: Record<D2Lang, GulfCopy> = {
     notRecorded: "لا شيء مسجَّل", old: (days) => `سُجّلت قبل أكثر من ${counted(days, DAY, "ar")}: لا تُقارن`,
     lookedOn: "اليوم الذي نظرت فيه", saveApp: (app) => `احفظ الساعات على ${ar(app)}`, appSaved: "حُفظت. يقارنها الفحص التالي.", appRemoved: "أُزيل.",
     about: (action, app) => `${action}: ${ar(app)}`,
-    weekLabel: "ساعات الأسبوع", weekHint: "أوقات بنظام 24 ساعة، مثل 10:00 و23:00. ويصح أن يكون الإغلاق بعد منتصف الليل، مثل 02:00.",
-    spread: "استخدم ساعات السبت كل يوم", closed: "مغلق",
+    weekLabel: "ساعات الأسبوع", dayLabel: "ساعات اليوم", daysLabel: "ساعات هذه الأيام", weekHint: "أوقات بنظام 24 ساعة، مثل 10:00 و23:00. ويصح أن يكون الإغلاق بعد منتصف الليل، مثل 02:00.",
+    spread: (day) => `استخدم ساعات ${day} لكل الأيام`, closed: "مغلق",
     opensOn: (day) => `${day}، يفتح`, closesOn: (day) => `${day}، يغلق`, cancel: "إلغاء",
     badTime: "اكتب الوقتين، مثل 10:00 و23:00.", sameTime: "الوقتان متطابقان.", allClosed: "يوم واحد على الأقل مفتوح.", failed: "لم يُحفظ. حاول مرة أخرى.",
     days: { sat: "السبت", sun: "الأحد", mon: "الاثنين", tue: "الثلاثاء", wed: "الأربعاء", thu: "الخميس", fri: "الجمعة" },

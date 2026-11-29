@@ -20,7 +20,8 @@ from firstparty_support import context as fp_context
 FAIL, PASS, NM = rules.FAIL, rules.PASS, rules.NOT_MEASURED
 WEEK_DAYS = ("sat", "sun", "mon", "tue", "wed", "thu", "fri")
 RAMADAN_WEEK = {d: ("18:00", "02:00") for d in WEEK_DAYS}
-EID_WEEK = {d: ("16:00", "23:00") for d in WEEK_DAYS}
+# Eid from Tue 9 Mar to Fri 12 Mar 2027: its own days only.
+EID_WEEK = {d: ("16:00", "23:00") for d in ("tue", "wed", "thu", "fri")}
 OTHER = {d: ("10:00", "23:00") for d in WEEK_DAYS}
 TODAY = date(2026, 11, 26)
 # 1448 as it would be on record: Ramadan announced on 7 Feb for 8 Feb, Eid on 8 Mar for 9 Mar.
@@ -382,6 +383,48 @@ def test_an_eids_few_days_are_not_compared_with_googles_weekly_hours():
     google = PlacesListing(found=True, hours=REAL_HOURS, google_fields=frozenset({"hours"}))
     assert reason(season(day, None, lst=google, **more)) == "special_days"
     assert season(date(2027, 2, 20), None, lst=google).state == FAIL  # Ramadan's week is
+
+
+def national(hours) -> gulf.SeasonSet:
+    return gulf.SeasonSet("national_day", 2026, hours, date(2026, 12, 18), None, "fixed")
+
+
+def test_national_day_is_one_day_and_closed_is_an_answer():
+    day = date(2026, 12, 18)  # a Friday
+    more = {"sets": (national({"fri": None}),), "calendar": (NATIONAL,)}
+    assert season(day, REAL_HOURS | {"fri": None}, **more).state == PASS
+    got = season(day, REAL_HOURS, **more)
+    assert got.state == FAIL
+    assert got.evidence[-1] == rules.Evidence("fp_hours_to_type", "~fp_week:fri=x", "business")
+    evidence = [{"label": e.label, "value": e.value, "where": e.where} for e in got.evidence]
+    # the days it is not about are not called closed
+    assert check_sentences.sentence("season_hours", "fail", evidence, "en").endswith(
+        "(Qatar National Day hours): Fri closed.")
+    # an app looked at that day is compared on that day only
+    shown = {d: ("01:00", "02:00") for d in WEEK_DAYS} | {"fri": None}
+    assert run(APP, record(hours=shown, on=day), today=day, **more).state == PASS
+    got = run(APP, record(hours=REAL_HOURS, on=day), today=day, **more)
+    assert got.state == FAIL
+    evidence = [{"label": e.label, "value": e.value, "where": e.where} for e in got.evidence]
+    assert "Type these on Talabat: Fri closed." in check_sentences.sentence(
+        "app_hours", "fail", evidence, "en")
+
+
+def test_a_few_days_are_said_in_the_order_of_the_run():
+    text = gw.hours_text("sat=10:00-12:00,sun=x,thu=16:00-23:00,fri=16:00-23:00", "en")
+    assert text == "Thu 16:00 to 23:00; Fri 16:00 to 23:00; Sat 10:00 to 12:00; Sun closed"
+    assert "الأحد مغلق" in gw.hours_text("sat=10:00-12:00,sun=x", "ar")
+
+
+def test_an_eid_that_moved_leaves_out_the_day_nobody_wrote():
+    moved = seasons.Season(
+        "eid_al_fitr", date(2027, 3, 9), None, False, date(2027, 3, 8), date(2027, 3, 8), 1448)
+    got = gulf.in_force(REAL_HOURS, (eid_set(),), (moved,), date(2027, 3, 10))
+    assert got.days == {"tue", "wed", "thu", "fri"}
+    away = seasons.Season(
+        "eid_al_fitr", date(2027, 3, 9), None, False, date(2027, 3, 13), date(2027, 3, 13), 1448)
+    one = gulf.in_force(REAL_HOURS, (eid_set(last=date(2027, 3, 14)),), (away,), date(2027, 3, 13))
+    assert not one.known  # none of its days was written
 
 
 def test_hours_vs_activity_uses_the_hours_in_force():

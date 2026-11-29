@@ -113,7 +113,7 @@ APP_VALUE = (
 )
 RECORDED_ON = ("You recorded this on {day}.", "سجّلت هذا في {day}.")
 NOT_USED = ("You recorded that this place does not use it.", "سجّلت أن هذا الفرع لا يستخدمه.")
-SAME_HOURS = ("The hours stay the same.", "الساعات تبقى كما هي.")
+SAME_HOURS = ("Same as usual.", "كالمعتاد.")
 
 # ── a sentence per check ────────────────────────────────────────────────────────────────────
 
@@ -181,6 +181,10 @@ ERRORS: dict[str, tuple[str, str]] = {
         "اكتب وقت فتح ووقت إغلاق، مثل 18:00 و02:00، أو مغلق، لكل يوم من الأيام السبعة، مع يوم "
         "واحد مفتوح على الأقل.",
     ),
+    "bad_days": (
+        "Write the hours of the season's own days, or closed, and no other day.",
+        "اكتب ساعات أيام الموسم نفسها، أو مغلق، دون غيرها من الأيام.",
+    ),
     "bad_app": ("That app is not in the list.", "هذا التطبيق ليس في القائمة."),
     "bad_looked_on": (
         "Give the day you looked: today or a day in the last 30.",
@@ -228,7 +232,17 @@ def hours_text(packed: str, lang: str) -> str:
     """A packed week (`gulf.pack`) as one line: "Sat to Thu 10:00 to 23:00; Fri closed"."""
     from alyr.modules.discovery import gulf, proposal_words
 
-    return proposal_words.hours_text(gulf.unpack(packed), lang)
+    hours = gulf.unpack(packed)
+    if len(hours) == len(gulf.WEEK):
+        return proposal_words.hours_text(hours, lang)
+    # A few special days: each said by itself, from the first of the run (Thu, Fri, Sat), and the
+    # days it is not about are not called closed.
+    week = list(gulf.WEEK)
+    start = next((i for i, d in enumerate(week) if d in hours and week[i - 1] not in hours), 0)
+    names = proposal_words.DAY_LONG_AR if lang == "ar" else proposal_words.DAY_SHORT_EN
+    parts = [f"{names[week.index(d)]} {proposal_words._span(hours[d], lang)}"
+             for d in week[start:] + week[:start] if d in hours]
+    return ("؛ " if lang == "ar" else "; ").join(parts)
 
 
 def value_text(value: str, lang: str) -> str | None:
@@ -268,7 +282,8 @@ def _app_sentence(evidence: list[dict], lang: str) -> str | None:
     said = []
     for value in _quoted(evidence, "fp_app_shown"):
         app, day, packed = value[len("~fp_app:"):].split(":", 2)
-        if gulf.differ(gulf.unpack(packed), gulf.unpack(right)):
+        wanted = gulf.unpack(right)
+        if gulf.differ(gulf.unpack(packed), wanted, frozenset(wanted)):
             said.append(_pick(APP_DIFFERS, lang).format(
                 app=_app(app, lang), shown=hours_text(packed, lang), day=day_text(day, lang),
                 right=hours))

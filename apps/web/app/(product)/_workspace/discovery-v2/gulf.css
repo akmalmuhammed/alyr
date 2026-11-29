@@ -24,6 +24,8 @@
 .d2g-in[aria-invalid="true"] { border-color: var(--d2-bad); }
 .d2g-in:disabled { background: var(--d2-well); color: var(--d2-ink-3); }
 .d2g-date { max-inline-size: 22ch; }
-@media (max-width: 560px) {
+/* By the room the form has, not the screen: on This week it sits in the card's narrow column. */
+.d2g-days { container-type: inline-size; }
+@container (max-width: 480px) {
   .d2g-day { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }

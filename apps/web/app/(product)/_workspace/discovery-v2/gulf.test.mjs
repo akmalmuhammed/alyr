@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TG } from "./gulfCopy.ts";
-import { parseAppHours, parseSeasons, shiftDay, spread, weekDraft, weekValue } from "./gulfLogic.ts";
+import { WEEK_ROWS, dayRows, parseAppHours, parseSeasons, shiftDay, spread, weekDraft, weekValue } from "./gulfLogic.ts";
 
 const DAYS = ["sat", "sun", "mon", "tue", "wed", "thu", "fri"];
 const row = (open, close) => ({ closed: false, open, close });
@@ -46,6 +46,18 @@ test("a recorded week opens in the form, midnight as 00:00, and spreads from Sat
   assert.equal(start.sun.closed, true);
   assert.deepEqual(spread(start).fri, row("10:00", "00:00"));
   assert.equal(weekDraft(null).sat.closed, false);
+});
+
+test("National Day is one row and an Eid its own days; closed on them is an answer", () => {
+  assert.deepEqual(dayRows("2026-12-18", "2026-12-18"), [{ day: "fri", date: "2026-12-18" }]);
+  assert.deepEqual(dayRows("2027-03-09", "2027-03-12").map((r) => r.day), ["tue", "wed", "thu", "fri"]);
+  assert.deepEqual(dayRows("2027-03-09", ""), []);
+  assert.deepEqual(dayRows("2027-03-09", "2027-03-08"), []);
+  assert.deepEqual(dayRows("2027-03-09", "2027-03-20"), WEEK_ROWS);
+  const closed = { ...draft(), fri: { closed: true, open: "", close: "" } };
+  assert.deepEqual(weekValue(closed, dayRows("2026-12-18", "2026-12-18")), { value: { fri: null }, errors: {} });
+  assert.deepEqual(Object.keys(weekValue(draft(), dayRows("2027-03-09", "2027-03-12")).value), ["tue", "wed", "thu", "fri"]);
+  assert.deepEqual(spread(draft({ fri: row("16:00", "23:00") }), "fri").tue, row("16:00", "23:00"));
 });
 
 test("a day is moved by whole days", () => {

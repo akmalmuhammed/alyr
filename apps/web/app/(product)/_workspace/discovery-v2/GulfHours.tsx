@@ -8,12 +8,12 @@
 // here changes anything outside ALYR.
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { DAYS } from "../discoveryApi";
 import { sayError, type HoursDraft } from "../discoveryLogic";
 import type { D2Lang } from "./copy";
 import { StatePill } from "./frame";
 import { TG } from "./gulfCopy";
-import { gulf, shiftDay, spread, weekDraft, weekValue, type AppHours, type GulfPlace, type Season, type Seasons, type Week, type WeekErrors } from "./gulfLogic";
+import { Say, day } from "./parts";
+import { gulf, WEEK_ROWS, dayRows, shiftDay, spread, weekDraft, weekValue, type AppHours, type GulfPlace, type Row, type Season, type Seasons, type Week, type WeekErrors } from "./gulfLogic";
 import "./gulf.css";
 
 const nameOf = (p: GulfPlace, lang: D2Lang) => {
@@ -21,9 +21,11 @@ const nameOf = (p: GulfPlace, lang: D2Lang) => {
   return p.area ? `${name} · ${p.area}` : name;
 };
 
-/** Seven days, each closed or with two times, and one button. */
-function WeekForm({ lang, start, submit, onSave, onCancel, children }: {
-  lang: D2Lang; start: Week | null; submit: string; onSave: (week: Week) => Promise<void>; onCancel: () => void; children?: ReactNode;
+const keyOf = (s: Season) => `${s.season}-${s.year}`;
+
+/** The days (a week, or an Eid's or National Day's own), each closed or with two times, and one button. */
+function WeekForm({ lang, rows = WEEK_ROWS, start, submit, onSave, onCancel, children }: {
+  lang: D2Lang; rows?: readonly Row[]; start: Week | null; submit: string; onSave: (week: Week) => Promise<void>; onCancel: () => void; children?: ReactNode;
 }) {
   const t = TG[lang];
   const uid = useId();
@@ -32,7 +34,7 @@ function WeekForm({ lang, start, submit, onSave, onCancel, children }: {
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const save = async () => {
-    const { value, errors: found } = weekValue(draft);
+    const { value, errors: found } = weekValue(draft, rows);
     setErrors(found);
     setFailed("");
     if (!value) return;
@@ -42,11 +44,12 @@ function WeekForm({ lang, start, submit, onSave, onCancel, children }: {
   return (
     <form className="d2g-form" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
       {children}
-      <fieldset className="d2g-days">
-        <legend className="d2s-gm-lab">{t.weekLabel}</legend>
+      {rows.length ? <fieldset className="d2g-days">
+        <legend className="d2s-gm-lab">{rows.length === 1 ? t.dayLabel : rows === WEEK_ROWS ? t.weekLabel : t.daysLabel}</legend>
         <p className="d2g-small">{t.weekHint}</p>
-        {DAYS.map((d, i) => {
+        {rows.map(({ day: d, date }, i) => {
           const row = draft[d];
+          const name = date ? day(`${date}T12:00:00Z`, lang) : t.days[d];
           const error = errors[d];
           const set = (patch: Partial<typeof row>) => setDraft((all) => ({ ...all, [d]: { ...all[d], ...patch } }));
           const time = (key: "open" | "close", label: string) => (
@@ -56,22 +59,22 @@ function WeekForm({ lang, start, submit, onSave, onCancel, children }: {
           return (
             <div key={d}>
               <div className="d2g-day">
-                <span className="d2g-hours">{t.days[d]}</span>
+                <span className="d2g-hours"><Say lang={lang}>{name}</Say></span>
                 <label className="d2g-check"><input type="checkbox" checked={row.closed} onChange={(e) => set({ closed: e.target.checked })} /><span>{t.closed}</span></label>
-                {time("open", t.opensOn(t.days[d]))}
-                {time("close", t.closesOn(t.days[d]))}
+                {time("open", t.opensOn(name))}
+                {time("close", t.closesOn(name))}
               </div>
               {error ? <p id={`${uid}-${d}`} className="d2g-err" role="alert">{error === "same" ? t.sameTime : t.badTime}</p> : null}
-              {i === 0 ? <p className="d2g-spread"><button className="d2-btn d2-btn-line d2-btn-sm" type="button" onClick={() => setDraft(spread)}>{t.spread}</button></p> : null}
+              {i === 0 && rows.length > 1 ? <p className="d2g-spread"><button className="d2-btn d2-btn-line d2-btn-sm" type="button" onClick={() => setDraft((all) => spread(all, d))}>{t.spread(t.days[d])}</button></p> : null}
             </div>
           );
         })}
-      </fieldset>
+      </fieldset> : null}
       {errors.all ? <p className="d2g-err" role="alert">{t.allClosed}</p> : null}
       {failed ? <p className="d2g-err" role="alert">{failed}</p> : null}
       <div className="d2g-answer">
-        <button className="d2-btn d2-btn-line" type="submit" disabled={busy}>{busy ? t.saving : submit}</button>
-        <button className="d2-btn d2-btn-line" type="button" disabled={busy} onClick={onCancel}>{t.cancel}</button>
+        <button className="d2-btn d2-btn-line" type="submit" disabled={busy || !rows.length}>{busy ? t.saving : submit}</button>
+        <button className="d2-btn d2-btn-text" type="button" disabled={busy} onClick={onCancel}>{t.cancel}</button>
       </div>
     </form>
   );
@@ -93,8 +96,10 @@ function DayField({ label, hint, value, min, max, onChange }: { label: string; h
 function SeasonRow({ lang, season, place, showPlace, onSaved }: { lang: D2Lang; season: Season; place: GulfPlace; showPlace: boolean; onSaved: (next: Seasons) => void }) {
   const t = TG[lang];
   const answer = season.confirmed[place.id];
+  // Ramadan is a week; an Eid its own days, once the last is given; National Day its one day.
   const [open, setOpen] = useState(false);
   const [lastDay, setLastDay] = useState(answer?.lastDay ?? "");
+  const rows = season.wholeWeek ? WEEK_ROWS : dayRows(season.firstDay, season.needsLastDay ? lastDay : season.firstDay);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [failed, setFailed] = useState("");
@@ -117,12 +122,12 @@ function SeasonRow({ lang, season, place, showPlace, onSaved }: { lang: D2Lang; 
       </div>
       {answer ? <p className="d2g-hours">{answer.hoursText}</p> : null}
       {open ? (
-        <WeekForm lang={lang} start={answer?.hours ?? null} submit={t.seasonSave} onSave={(week) => send(false, week)} onCancel={() => setOpen(false)}>
+        <WeekForm lang={lang} rows={rows} start={answer?.hours ?? null} submit={t.seasonSave} onSave={(week) => send(false, week)} onCancel={() => setOpen(false)}>
           {season.needsLastDay ? <DayField label={t.lastDay} hint={t.lastDayHint} value={lastDay} min={season.firstDay} max={shiftDay(season.firstDay, 13)} onChange={setLastDay} /> : null}
         </WeekForm>
       ) : season.open ? (
         <div className="d2g-answer">
-          {answer && !answer.same ? <button className="d2-btn d2-btn-line" type="button" disabled={busy} onClick={() => void keepSame()}>{busy ? t.saving : t.same}</button> : null}
+          {answer?.same ? null : <button className="d2-btn d2-btn-line" type="button" disabled={busy} onClick={() => void keepSame()}>{busy ? t.saving : t.same}</button>}
           <button className="d2-btn d2-btn-line" type="button" disabled={busy} onClick={() => { setNote(""); setOpen(true); }}>{answer && !answer.same ? t.changeAgain : t.change}</button>
         </div>
       ) : null}
@@ -220,10 +225,12 @@ export function SeasonHours({ lang, onAnswered }: { lang: D2Lang; onAnswered: ()
   const [data, setData] = useState<Seasons | null>(null);
   useEffect(() => {
     let alive = true;
-    gulf.seasons(lang).then((v) => { if (alive) setData(v); }).catch(() => undefined);
+    gulf.seasons(lang).then((v) => { if (alive) { setData(v); setKeys(v.seasons.filter((s) => s.asked).map(keyOf)); } }).catch(() => undefined);
     return () => { alive = false; };
   }, [lang]);
-  const asked = data?.seasons.filter((s) => s.asked) ?? [];
+  // What was asked when the card opened stays on it, with its answer, until the card closes.
+  const [keys, setKeys] = useState<string[]>([]);
+  const asked = data?.seasons.filter((s) => s.asked || keys.includes(keyOf(s))) ?? [];
   if (!data || !asked.length) return null;
   const saved = (next: Seasons) => { setData(next); if (!next.seasons.some((s) => s.asked)) onAnswered(); };
   return (

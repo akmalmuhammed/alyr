@@ -363,8 +363,32 @@ def test_an_eid_needs_the_owners_last_day(shop):
     for last in (None, day(0), day(15)):
         refused = confirm(shop.owner, place, "eid_al_fitr", hours=WEEK, last_day=last)
         assert (refused.status_code, refused.json()["code"]) == (422, "bad_last_day"), last
-    assert confirm(shop.owner, place, "eid_al_fitr", hours=WEEK, last_day=day(4)).status_code == 200
+    # its own days, and only those: tomorrow to the fourth day from now
+    whole = confirm(shop.owner, place, "eid_al_fitr", hours=WEEK, last_day=day(4))
+    assert (whole.status_code, whole.json()["code"]) == (422, "bad_days")
+    mine = {DAYS[((today() + timedelta(days=n)).weekday() + 2) % 7]: None for n in range(1, 5)}
+    got = confirm(shop.owner, place, "eid_al_fitr", hours=mine, last_day=day(4))
+    assert got.status_code == 200, got.text  # closed all Eid is an answer
+    [season] = got.json()["seasons"]
+    assert season["whole_week"] is False and season["confirmed"][place]["hours"] == mine
     assert confirm(shop.owner, place, "eid_al_fitr", same=True).status_code == 200
+
+
+def test_national_day_is_written_as_its_one_day(shop, monkeypatch):
+    day_of = today() + timedelta(days=5)
+    monkeypatch.setattr(firstparty, "SEASONS", (
+        firstparty.Season("national_day", day_of, 21, fixed=True, year=day_of.year),))
+    place = places(shop.owner)[0]["id"]
+    weekday = DAYS[(day_of.weekday() + 2) % 7]
+    refused = confirm(shop.owner, place, "national_day", day_of.year, hours=WEEK)
+    assert (refused.status_code, refused.json()["code"]) == (422, "bad_days")
+    got = confirm(shop.owner, place, "national_day", day_of.year,
+                  hours={weekday: ["16:00", "23:00"]})
+    assert got.status_code == 200, got.text
+    [season] = got.json()["seasons"]
+    assert (season["needs_last_day"], season["whole_week"]) == (False, False)
+    assert season["confirmed"][place]["hours"] == {weekday: ["16:00", "23:00"]}
+    assert ";" not in season["confirmed"][place]["hours_text"]
 
 
 # ── the ask ─────────────────────────────────────────────────────────────────────────────────

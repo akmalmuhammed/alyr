@@ -155,9 +155,10 @@ def _season_view(
         if chosen is not None:
             confirmed[str(place["id"])] = {
                 "same": chosen.hours is None,
-                "hours": {d: list(chosen.hours[d]) if chosen.hours.get(d) else None
-                          for d in gulf.WEEK} if chosen.hours else None,
-                "hours_text": words_gulf.hours_text(gulf.pack(chosen.hours), lang)
+                # The days it was written for: the whole week, or an Eid's or National Day's own.
+                "hours": {d: list(chosen.hours[d]) if chosen.hours[d] else None
+                          for d in gulf.WEEK if d in chosen.hours} if chosen.hours else None,
+                "hours_text": words_gulf.hours_text(gulf.pack(chosen.hours, chosen.hours), lang)
                 if chosen.hours else fpw._pick(words_gulf.SAME_HOURS, lang),
                 "last_day": chosen.last_day.isoformat() if chosen.last_day else None,
                 "stage": chosen.stage,
@@ -179,6 +180,8 @@ def _season_view(
         "state": state,
         "first_day": season.start.isoformat(),
         "needs_last_day": season.key in seasons.EIDS,
+        # Ramadan is written as a week; an Eid and National Day as their own days.
+        "whole_week": season.key in seasons.WHOLE_SEASON,
         "open": _open_for_answer(season, today, calendar, last),
         # Waiting for the owner: due, no hours kept for every place, and neither "My hours are set"
         # nor "Not now" said about it.
@@ -218,8 +221,9 @@ async def get_seasons(conn: asyncpg.Connection, caller: Caller, args: dict) -> d
 
 @register("discovery.set_season_hours", actions.CHANGERS, actions.MODULE)
 async def set_season_hours(conn: asyncpg.Connection, caller: Caller, args: dict) -> dict:
-    """`location_id`, `season`, `year`, and either `hours` (the season's week) or `same` (they stay
-    as usual); for an Eid also `last_day` when the hours change. Only a season ALYR is asking about,
+    """`location_id`, `season`, `year`, and either `hours` (Ramadan's week, or the own
+    days of an Eid or National Day) or `same` (they stay as usual); for an Eid also `last_day` when
+    the hours change. Only a season ALYR is asking about,
     or one going on, can be answered: its date is on record, never made up here."""
     lang = await actions._lang(conn, args.get("lang"))
     place = await _place(conn, args["location_id"])
@@ -236,14 +240,15 @@ async def set_season_hours(conn: asyncpg.Connection, caller: Caller, args: dict)
     same, given = bool(args.get("same")), args.get("hours")
     if same == (given is not None):
         raise DiscoveryError("bad_week")  # one or the other
-    hours = None if same else gulf.week(given)
     last_day: date | None = args.get("last_day")
-    if season.key in seasons.EIDS and hours is not None:
+    if season.key in seasons.EIDS and not same:
         longest = season.start + timedelta(days=seasons.EID_MAX_DAYS - 1)
         if last_day is None or not season.start <= last_day <= longest:
             raise DiscoveryError("bad_last_day")
     elif last_day is not None:
         raise DiscoveryError("bad_last_day")
+    days = None if season.key in seasons.WHOLE_SEASON else gulf.special_days(season, last_day)
+    hours = None if same else gulf.week(given, days)
     await conn.execute(
         "insert into discovery_season_hours (location_id, season, year, hours, first_day, "
         "last_day, asked_at_stage, confirmed_by, confirmed_name) "

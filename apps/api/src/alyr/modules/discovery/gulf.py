@@ -63,14 +63,15 @@ OWNER_RECORDED, CALENDAR = "owner_recorded", "alyr_calendar"
 _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
-def week(value: object) -> dict:
-    """Seven days, each `[open, close]` or null, in its one plain shape, or a 422. Unlike the usual
+def week(value: object, days: frozenset[str] | None = None) -> dict:
+    """Seven days (or just `days`, the few an Eid or National Day is about, which may all be
+    closed), each `[open, close]` or null, in its one plain shape, or a 422. Unlike the usual
     hours (`facts.validate`) a closing time may be past midnight (18:00 to 02:00): Ramadan's and a
     kitchen's often are. Midnight is kept as 24:00, the way the listing's is."""
-    if not isinstance(value, dict) or set(value) != set(WEEK):
-        raise DiscoveryError("bad_week")
+    if not isinstance(value, dict) or set(value) != (set(WEEK) if days is None else days):
+        raise DiscoveryError("bad_week" if days is None else "bad_days")
     out: dict = {}
-    for day in WEEK:
+    for day in (d for d in WEEK if d in value):
         span = value[day]
         if span is None:
             out[day] = None
@@ -84,7 +85,7 @@ def week(value: object) -> dict:
                 opens == closes):
             raise DiscoveryError("bad_week")
         out[day] = [opens, closes]
-    if not any(out.values()):
+    if days is None and not any(out.values()):
         raise DiscoveryError("bad_week")
     return out
 
@@ -104,11 +105,12 @@ def differ(a: Hours | None, b: Hours | None, days: frozenset[str] | None = None)
             and _span(one.get(d)) != _span(two.get(d))]
 
 
-def pack(hours: Hours | None) -> str:
+def pack(hours: Hours | None, only: Iterable[str] | None = None) -> str:
     """A week as plain text inside an evidence marker (`unpack` reads it back):
-    "sat=07:00-22:00,...,fri=x"."""
+    "sat=07:00-22:00,...,fri=x". `only`: the few days a special set is about, no others."""
     days = open_days(hours)
-    return ",".join(f"{d}={'-'.join(days[d]) if d in days else 'x'}" for d in WEEK)
+    named = WEEK if only is None else [d for d in WEEK if d in only]
+    return ",".join(f"{d}={'-'.join(days[d]) if d in days else 'x'}" for d in named)
 
 
 def unpack(text: str) -> Hours:
@@ -121,8 +123,8 @@ def unpack(text: str) -> Hours:
     return out
 
 
-def week_text(hours: Hours | None) -> str:
-    return f"~fp_week:{pack(hours)}"
+def week_text(hours: Hours | None, only: Iterable[str] | None = None) -> str:
+    return f"~fp_week:{pack(hours, only)}"
 
 
 # ── what the owner recorded ─────────────────────────────────────────────────────────────────
@@ -199,6 +201,11 @@ class InForce:
     days: frozenset[str] | None = None
 
     @property
+    def said(self) -> bool:
+        """Somebody confirmed hours to compare with; on special days, closed is an answer too."""
+        return bool(self.hours) and (self.days is not None or bool(open_days(self.hours)))
+
+    @property
     def key(self) -> tuple:
         return (self.season.key, self.season.year) if self.season else ()
 
@@ -207,8 +214,9 @@ def _weekday(day: date) -> str:
     return DAYS[(day.weekday() + 1) % 7]
 
 
-def _special_days(season: seasons.Season, chosen: SeasonSet) -> frozenset[str]:
-    last = season.start if season.fixed else (chosen.last_day or season.start)
+def special_days(season: seasons.Season, last_day: date | None) -> frozenset[str]:
+    """The weekdays an Eid's or National Day's own days fall on."""
+    last = season.start if season.fixed else (last_day or season.start)
     count = min((last - season.start).days, 6)
     return frozenset(_weekday(season.start + timedelta(days=n)) for n in range(count + 1))
 
@@ -238,8 +246,11 @@ def in_force(
         if state == seasons.UNKNOWN:
             return InForce(None, season, known=False)
         if state == seasons.IN and (found is None or found.days is None):
-            found = InForce(chosen.hours, season,
-                            days=None if whole else _special_days(season, chosen))
+            # The weekdays it was written for: a start that moved by a day may leave one out.
+            days = None if whole else special_days(season, chosen.last_day) & set(chosen.hours)
+            if days is not None and not days:
+                return InForce(None, season, known=False)
+            found = InForce(chosen.hours, season, days=days)
     return found or InForce(usual)
 
 
@@ -278,7 +289,7 @@ def _app_outcome(loc, fp, place) -> Outcome:
     now = place_in_force(fp, loc.id, today)
     if not now.known:
         return _why(APP_RULE, loc.id, "season_unknown")
-    if not open_days(now.hours):
+    if not now.said:
         return _why(APP_RULE, loc.id, "hours_not_confirmed")
     fresh, reasons = [], []
     for record in records:
@@ -307,7 +318,7 @@ def _app_outcome(loc, fp, place) -> Outcome:
         evidence += [Evidence("fp_app_shown", app_marker(r), OWNER_RECORDED) for r in fresh
                      if not differ(r.hours, now.hours, now.days)]
     if evidence:
-        evidence.append(Evidence("fp_hours_to_type", week_text(now.hours), "business"))
+        evidence.append(Evidence("fp_hours_to_type", week_text(now.hours, now.days), "business"))
         return Outcome(APP_RULE, loc.id, FAIL, tuple(evidence))
     if reasons:
         return _why(APP_RULE, loc.id, "old" if "old" in reasons else reasons[0])
@@ -331,7 +342,7 @@ def _season_outcome(loc, fp, place) -> Outcome:
     now = place_in_force(fp, loc.id, fp.today)
     if not now.known:
         return _why(SEASON_RULE, loc.id, "season_unknown")
-    if not open_days(now.hours):
+    if not now.said:
         return _why(SEASON_RULE, loc.id, "hours_not_confirmed")
     listing = place.listing if place is not None and place.listing.found else None
     if listing is None or not open_days(listing.hours):
@@ -347,7 +358,7 @@ def _season_outcome(loc, fp, place) -> Outcome:
     return Outcome(SEASON_RULE, loc.id, FAIL, (
         Evidence("listing_hours", week_text(listing.hours), "listing"),
         Evidence("fp_season_now", f"~fp_now:{name}", CALENDAR),
-        Evidence("fp_hours_to_type", week_text(now.hours), "business"),
+        Evidence("fp_hours_to_type", week_text(now.hours, now.days), "business"),
     ))
 
 
