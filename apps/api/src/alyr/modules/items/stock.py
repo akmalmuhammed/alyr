@@ -28,7 +28,7 @@ from uuid import UUID
 import asyncpg
 
 from alyr.core.team import Actor
-from alyr.modules.items import events, qty
+from alyr.modules.items import events, qty, stock_ledger
 
 KINDS = ("opening", "received", "sold", "cancelled_restocked", "wasted", "counted", "adjusted")
 # What staff may record by hand. Sales and restocks come from orders.
@@ -43,7 +43,7 @@ with moved as (
 insert into stock_movements
     (variant_id, kind, delta, balance_after, reason, order_id, actor_id, actor_name, via)
 select id, $3, $2::numeric, on_hand, $4, $5::uuid, $6::uuid, $7, $8 from moved
-returning balance_after
+returning balance_after, id
 """
 
 # A day's allowance has a row from its first use. Two statements, not one upsert, because
@@ -96,23 +96,31 @@ class Take:
 async def move(
     conn: asyncpg.Connection, variant_id: UUID, kind: str, delta: "qty.Qty", actor: Actor,
     reason: str = "", day: date | None = None, order_id: UUID | None = None,
-    limit: "qty.Qty | None" = None, alerts: bool = True,
+    limit: "qty.Qty | None" = None, alerts: bool = True, returned: bool = False,
 ) -> "qty.Qty | None":
     """Change one variant's stock by `delta` and write the log row, in one statement.
     Returns the number after, or None when a take would overdraw it (nothing is written).
     Give `day` for a daily-limit variant, and its `limit` if you have it. `alerts=False`
     keeps this move from queuing the owner's low-stock and sold-out alerts (a bulk import
-    does; see `events.stock_changed`)."""
+    does; see `events.stock_changed`). `returned` is for a release whose goods had already
+    left the shelf, so the stock ledger brings them back instead of un-promising them."""
     if kind not in KINDS:
         raise ValueError(f"unknown stock movement {kind!r}")
     delta = qty.norm(delta)
     if not isinstance(delta, int):
         await _require_measure(conn, variant_id)
     if day is None:
-        balance = await conn.fetchval(
+        # Before the number changes: a size new to the stock ledger opens at what it has now.
+        await stock_ledger.open_balances(conn, [variant_id])
+        logged = await conn.fetchrow(
             _COUNT_STEP, variant_id, delta, kind, reason, order_id, actor.id, actor.name,
             actor.via,
         )
+        balance = logged["balance_after"] if logged else None
+        if logged:
+            await stock_ledger.moved(
+                conn, variant_id, kind, delta, actor, reason, order_id, logged["id"], returned
+            )
     else:
         if limit is None:
             limit = await conn.fetchval(

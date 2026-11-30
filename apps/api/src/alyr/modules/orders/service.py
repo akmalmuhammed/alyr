@@ -33,6 +33,7 @@ from alyr.modules.items import (
     fields,
     qty,
     stock,
+    stock_ledger,
     text,
 )
 from alyr.modules.items import groups as price_groups
@@ -793,6 +794,8 @@ async def cancel_order(
                 "credit_reversed_text": None}
     if restock is None:
         restock = row["status"] in ("new", "confirmed")
+    # The stock ledger reads what the order holds while the order still says what it was.
+    await stock_ledger.open_for_order(conn, order_id)
     await conn.execute("update orders set status = 'cancelled' where id = $1", order_id)
     # A discount code this order used goes back to its rule, once (ALY-150).
     coupon_uses = await discounts.give_back(conn, order_id)
@@ -801,6 +804,8 @@ async def cancel_order(
         returned = await stock_holds.release(
             conn, order_id, actor, reason or "Order cancelled"
         )
+    else:
+        await stock_ledger.hand_over(conn, order_id, actor, "Order cancelled, not restocked")
     # Money for a test order never moved, so none is due back.
     refund_due = row["payment"] == "paid" and not row["is_test"]
     # An order on the customer's credit account was a debt; cancelled, it is not.
@@ -887,6 +892,10 @@ async def set_status(
     _ORDER = {"new": 0, "confirmed": 1, "ready": 2, "done": 3}
     if current in _ORDER and status in _ORDER and _ORDER[status] < _ORDER[current]:
         raise OrderError("backwards", "Cannot move an order backwards.")
+    if status == "done":
+        # The order's row first, then its sizes: the order a cancel takes its locks in.
+        await conn.execute("select 1 from orders where id = $1 for update", order_id)
+        await stock_ledger.open_for_order(conn, order_id)
     row = await conn.fetchrow(
         "update orders set status = $2 where id = $1 and status is distinct from $2 "
         "and status <> 'cancelled' returning contact_id, number, fulfilment",
@@ -900,6 +909,8 @@ async def set_status(
                 "cancelled", "A cancelled order cannot be moved on. Place a new order instead."
             )
         return current is not None
+    if status == "done":
+        await stock_ledger.hand_over(conn, order_id, actor, "Order handed over")
     await team.claim(conn, "order", order_id, actor)
     await team.record(
         conn, "order", order_id, status, actor, row["contact_id"], {"number": row["number"]}

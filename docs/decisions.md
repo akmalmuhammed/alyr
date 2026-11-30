@@ -3018,3 +3018,23 @@ The "Salon & barber" starting setup began a new owner with five barber services 
 **Not decided.** Whether unpaid pay-on-collection orders should release their stock after some hours (they hold it until someone cancels them).
 
 **Revisit when** the stock ledger replaces the single number, or the founder wants percentage changes to scale every price.
+
+---
+
+## D-201 · The stock ledger is built beside the old number first, and can never stop a sale
+
+**Date** 1 Dec 2026 · **Status** Accepted by the founder's "start P1" of 1 Dec 2026; he reviews these choices with the pull request · Builds on D-039, D-200 · Spec 071
+
+**Decided.**
+1. **Shadow first.** Every change to a running stock is also written to a ledger (what is physically there, what is promised to orders, and balanced entries). Nothing reads it yet. `item_variants.on_hand` and `stock_movements` stay the truth.
+2. **A fault in the ledger costs only the ledger.** Each write is a savepoint inside the sale's or count's own transaction; a fault is logged and the daily check reports the size. The net goes in the change that makes the ledger the truth.
+3. **Goods leave the shelf when an order is marked done, or is cancelled without putting stock back.** Until then they are on the shelf and promised. Paying moves nothing.
+4. **No history is invented.** Each size opens with one posting: the number now plus what open orders hold.
+5. **Daily limits stay out.** They are an allowance, not goods.
+6. **P1 is three pull requests:** this ledger; then protection against repeated requests; then paged lists and moving reads over, one shop at a time.
+
+**Why.** 2: shops sell through this code, and nothing depends on the ledger yet, so a missed line is cheaper than a refused order, as long as it cannot go unnoticed. 6: each part can be checked and rolled back alone.
+
+**Rejected.** *Writing the ledger from database triggers:* the meaning of a change (a delivery, a return, a handover) is known to the code, not to the row. *Filling the ledger inside the migration:* the old app still serves while a migration runs, so openings made then could be wrong; sizes join from the running code.
+
+**Revisit when** the production check has stayed clean long enough to switch reads (spec 071).

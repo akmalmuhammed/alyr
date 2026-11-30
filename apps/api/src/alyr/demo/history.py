@@ -21,9 +21,11 @@ from uuid import UUID
 
 from alyr.core import links
 from alyr.core.normalise import fmt_qar
+from alyr.core.team import ALYR
 from alyr.demo.build import TZ, Item, Made, Person
 from alyr.demo.model import Product
 from alyr.modules import report
+from alyr.modules.items import stock_ledger
 from alyr.modules.ledger import service as ledger
 from alyr.modules.orders.service import EXPIRE_JOB
 
@@ -919,6 +921,12 @@ class Fortnight:
         await conn.executemany(
             "update item_variants set on_hand = $2 where id = $1",
             [(v.id, v.on_hand) for v in self.vars.values() if v.item.rule == "count"],
+        )
+        # The loader writes the numbers and the holds itself, so the stock ledger is brought to
+        # them here (it opens the sizes that are new to it).
+        await stock_ledger.resync(
+            conn, [v.id for v in self.vars.values() if v.item.rule == "count"], ALYR,
+            "Sample history loaded",
         )
         await conn.executemany(
             "insert into variant_day_stock (variant_id, day, delta) values ($1, $2, $3) "

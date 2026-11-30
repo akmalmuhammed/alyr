@@ -75,6 +75,7 @@ RULES: dict[str, Rule] = {
         "item_options", "item_price_history", "item_schedules", "price_groups", "discount_rules",
         "delivery_settings", "delivery_zones", "stock_alerts", "stock_movements",
         "variant_day_stock", "custom_fields", "shop_features", "shop_settings",
+        "stock_locations", "stock_postings", "stock_entries", "stock_balances",
         "item_bulk_changes", "item_imports",
     ),
     **_delete(

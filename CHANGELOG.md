@@ -5,6 +5,7 @@ that changes behaviour; internal-only work can be grouped. Versions follow phase
 (`0.<phase>.<n>`), tagged on main when a phase demo works (docs/hygiene.md).
 
 ## Unreleased
+- Behind the scenes, with no change to what a shop sees: every change to a running stock is now also kept in a stock history that tells what is physically there apart from what is promised to orders, with a daily check that the two agree. It never stops an order if it fails (spec 071, D-201, migration 0180).
 
 ## v0.3.30 (1 Dec 2026)
 - Discovery opens in its new screens for every business, in every state (not connected, recorded by ALYR, first check-up, running, failed, staff), with Reviews, Reports and Settings beside the tabs; "Classic view" still goes back. Old asks that would have changed a business's own website are closed as the owner's step (migration 0175).

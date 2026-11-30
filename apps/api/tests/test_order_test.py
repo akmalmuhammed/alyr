@@ -259,6 +259,13 @@ FINE_WITHOUT = {
     ("modules/items/service.py", "select exists (select 1 from item_variants v where v.item_id"):
         "whether any open order holds part of a unit: a test order's hold would be put back like "
         "any other, so it blocks a change of unit too",
+    ("modules/items/stock_ledger.py", "update stock_holds h set handed_over_at"):
+        "the stock ledger records what happens to goods: a test order holds real stock until it "
+        "is cancelled",
+    ("modules/items/stock_ledger.py", "select v.id as variant_id, v.on_hand as sellable"):
+        "the ledger's check: a test order's open hold is promised stock like any other",
+    ("modules/orders/service.py", "select 1 from orders where id = $1 for update"):
+        "locks one order's row by its ID before it is marked done, whatever kind it is",
 }
 
 READS_ORDERS = re.compile(r"\b(from|join)\s+orders\b", re.IGNORECASE)

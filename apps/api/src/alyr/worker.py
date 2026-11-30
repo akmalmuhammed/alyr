@@ -22,6 +22,7 @@ from alyr.main import close_channels, create_app
 from alyr.modules import report
 from alyr.modules.bookings import deposits as booking_deposits
 from alyr.modules.discovery import sweep as discovery_sweep
+from alyr.modules.items import stock_ledger
 from alyr.modules.orders import holds as order_holds
 
 log = logging.getLogger("alyr.worker")
@@ -78,6 +79,21 @@ async def keep_holds_swept(db, outbound) -> None:
         except Exception:  # never let a sweep stop the worker
             log.exception("could not sweep expired holds")
         await asyncio.sleep(300)
+
+
+async def keep_stock_ledger_checked(db, first_after: float = 600) -> None:
+    """Once a day: bring the sizes that are not in the stock ledger yet into it, and check that
+    it agrees with the stock numbers and the open holds (D-201). The first pass waits, so that
+    during a deploy no older process is still changing stock without writing the ledger."""
+    await asyncio.sleep(first_after)
+    while True:
+        try:
+            done = await stock_ledger.sweep_all(db)
+            level = logging.ERROR if done["mismatches"] or done["failed"] else logging.INFO
+            log.log(level, "stock ledger check: %s", done)
+        except Exception:  # never let a check stop the worker
+            log.exception("could not check the stock ledger")
+        await asyncio.sleep(86400)
 
 
 async def keep_discovery_swept(db, send_asks) -> None:
@@ -196,6 +212,7 @@ async def main() -> None:
         keep_discovery_swept(app.state.db, app.state.discovery_asks)
     )
     billing = asyncio.create_task(keep_billing_checked(app.state.db))
+    stockbook = asyncio.create_task(keep_stock_ledger_checked(app.state.db))
     purger = asyncio.create_task(keep_old_copies_purged(app.state.db))
     erased = asyncio.create_task(keep_erased_files_removed(app.state.db, app.state.media.store))
     # Every attached number's health, read from Meta (reads only; spec 062).
@@ -212,6 +229,7 @@ async def main() -> None:
         reminders.cancel()
         discovery.cancel()
         billing.cancel()
+        stockbook.cancel()
         purger.cancel()
         erased.cancel()
         lines.cancel()
