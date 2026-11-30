@@ -22,7 +22,7 @@ Every function takes a tenant-scoped connection.
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from uuid import UUID
 
 import asyncpg
@@ -197,21 +197,73 @@ async def count(
     if counted < 0:
         raise StockError("bad_quantity", "A count cannot be below zero.")
     counted = qty.norm(counted)
-    locked = await conn.fetchrow(
-        "select id, daily_limit from item_variants where id = $1 for no key update", variant_id
-    )
+    locked = await lock(conn, variant_id, day)
     if locked is None:
         raise StockError("unknown_variant", "We could not find that item.")
     before = await left(conn, variant_id, day)
     difference = qty.norm(counted - before)
     if difference and not reason.strip():
         raise StockError("reason_needed", "Say why the count differs from the system.")
-    await move(
+    written = await move(
         conn, variant_id, "counted", difference, actor,
         reason.strip() or "Counted, no difference", day, limit=locked["daily_limit"],
         alerts=alerts,
     )
+    if written is None:
+        raise StockError(
+            "changed_meanwhile", "The number changed while you were counting. Count again."
+        )
     return {"before": before, "counted": counted, "difference": difference}
+
+
+async def lock(
+    conn: asyncpg.Connection, variant_id: UUID, day: date | None = None
+) -> asyncpg.Record | None:
+    """Hold one size's number still until the transaction ends. A counted size's number is on
+    its own row; a daily limit's is on the day's row, which is what a sale of that day changes,
+    so both are held. Returns the size's `id` and `daily_limit`, or None if there is none."""
+    locked = await conn.fetchrow(
+        "select id, daily_limit from item_variants where id = $1 for no key update", variant_id
+    )
+    if locked is not None and day is not None:
+        await conn.execute(_DAY_ROW, variant_id, day)
+        await conn.execute(
+            "select 1 from variant_day_stock where variant_id = $1 and day = $2::date for update",
+            variant_id, day,
+        )
+    return locked
+
+
+async def last_count(
+    conn: asyncpg.Connection, variant_id: UUID, day: date | None = None
+) -> str | None:
+    """The newest count of one size (of one day, for a daily limit). An undo of a count keeps
+    this, so it can tell whether anyone has counted again since."""
+    found = await conn.fetchval(
+        "select id from stock_movements where variant_id = $1 and kind = 'counted' "
+        "and day is not distinct from $2::date order by created_at desc, id desc limit 1",
+        variant_id, day,
+    )
+    return str(found) if found else None
+
+
+async def counted_again(
+    conn: asyncpg.Connection, variant_id: UUID, day: date | None, count_id: str | None,
+    since: datetime,
+) -> bool:
+    """Has this size been counted again after a change? Taking that change back would then
+    override what someone saw on the shelf. Sales, waste and receiving in between do not count:
+    an undo moves the number by the same amount and leaves them as they are. `count_id` is
+    `last_count` as the change left it; a change made before that was kept is judged by the
+    counts made after `since`, when it was recorded. Holds the number still."""
+    await lock(conn, variant_id, day)
+    if count_id is not None:
+        return await last_count(conn, variant_id, day) != count_id
+    return await conn.fetchval(
+        "select exists (select 1 from stock_movements where variant_id = $1 and kind = 'counted' "
+        "and day is not distinct from $2::date and created_at > $3)",
+        variant_id, day, since,
+    )
 
 
 async def total(conn: asyncpg.Connection, variant_id: UUID) -> "qty.Qty":

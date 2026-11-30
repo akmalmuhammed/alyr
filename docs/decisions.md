@@ -2998,3 +2998,23 @@ The "Salon & barber" starting setup began a new owner with five barber services 
 **Revisit when** a client uploads their own file (I4) or the founder moves the report day.
 
 **Taken from the reserved range:** D-198.
+
+---
+
+## D-200 · What happens to stock when a count is undone, counting stops, or a price changes by percent
+
+**Date** 30 Nov 2026 · **Status** Accepted by the founder's "start P0" of 30 Nov 2026 for the fixes; he reviews these four choices with the pull request · Builds on D-039
+
+**Decided.**
+1. **An undo of a count is refused only after another count.** Sales, waste and receiving in between do not block it, since the undo moves the number by the same amount and keeps them. A later count, even one that agreed, blocks it: someone has looked at the shelf. This is the rule for WhatsApp and for connected apps.
+2. **Stock that stops being counted is written off to nothing, with a line in the log** ("Choice removed", "Stock counting switched off"), and no low-stock alert. Counting switched on again starts at nothing instead of bringing back an old number. The number stays readable in the log.
+3. **A percentage price change still changes only the price and the sale price.** The preview now says which items keep their size price differences or customer group prices.
+4. **One line takes up to 100,000 grams or millilitres** (100 kg or 100 litres). Every other unit stays at 999.
+
+**Why.** 1: refusing after any change would make Undo useless in a busy shop. 2: a number nobody can see or has checked is worse than nothing. 3: scaling other prices changes money the owner did not see asked for; saying what stays is the smaller step. 4: 999 g stopped a line short of a kilo.
+
+**Rejected.** *Blocking a unit change or a rule change until the owner empties the stock by hand* for item 2 (the log keeps the number). *Scaling size and group prices* for item 3, until the founder asks for it.
+
+**Not decided.** Whether unpaid pay-on-collection orders should release their stock after some hours (they hold it until someone cancels them).
+
+**Revisit when** the stock ledger replaces the single number, or the founder wants percentage changes to scale every price.

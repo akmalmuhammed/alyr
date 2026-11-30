@@ -6,6 +6,8 @@ Read this first in a new session, on any machine. It is the hand-over note betwe
 
 Last updated: 21 Nov 2026 (operator pass, checked against GitHub: merged pull requests, tags and workflow runs, and the 21 Nov go-live smoke check). The long header this page carried before (every release since 12 Oct with its Cloud Run revisions and rollback revisions, and the history of each site publish) is kept in git history, not deleted: `git show b3e09d04:docs/status.md`, line 7. The way back for any release is `docs/runbooks/rollback.md`. Rows further down that still say "in a pull request" are stale until ALY-123.
 
+**Stock and order fixes (30 Nov 2026, D-200): in pull request, not merged, nothing released.** Nine ways a stock or order figure could be wrong are fixed with tests (detail: `docs/lanes/product.md`). Still open: protection against a repeated request, and the founder's call on unpaid pay-on-collection orders. The "Live today" block below is from 21 Nov and is older than the releases since.
+
 **Live today (21 Nov 2026)**
 
 - **App: v0.3.25**, commit `b3e09d04` (release cut of #311 the agent money fix and #312 the redesign wiring, opt-in `?ui=2`), deployed by `deploy-gcp` on 21 Nov, every job passed, tagged; the production smoke test passed. Before it: v0.3.24, commit `78b0b72a` (12:22 UTC). Inferred from the tag, the run and the smoke test: not read from Cloud Run.

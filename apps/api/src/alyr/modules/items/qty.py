@@ -37,7 +37,18 @@ from alyr.core.normalise import western_digits
 Qty = int | Decimal  # what a quantity is in Python: `norm` makes it
 
 PLACES = Decimal("0.001")  # three decimals, the most a quantity has
-MAX_QUANTITY = 999  # the most one order line may ask for, as it always was
+MAX_QUANTITY = 999  # the most one order line may ask for, as it always was, except below
+# Grams and millilitres are small: 999 of them would stop a line short of one kilo or litre.
+MAX_SMALL_QUANTITY = 100_000  # 100 kg in grams, 100 litres in millilitres
+SMALL_UNITS = ("g", "ml")
+# The loosest limit, for a first check made before the item's unit is known.
+LINE_CEILING = MAX_SMALL_QUANTITY
+
+
+def max_quantity(unit: str) -> int:
+    """The most one order line, or an item's smallest order, may be in this unit."""
+    return MAX_SMALL_QUANTITY if unit in SMALL_UNITS else MAX_QUANTITY
+
 MAX_STOCK = Decimal("99999999999.999")  # numeric(14,3)
 
 
@@ -238,8 +249,9 @@ def previous_multiple(value: Any, step: Any) -> Qty:
 
 
 def check_range(quantity: Any, unit: str) -> tuple[str, dict] | None:
-    """Is this a quantity at all for this unit: above zero, at most 999 a line, at most three
-    decimals, and a whole number if the unit is counted? None when it is; else (code, {}):
+    """Is this a quantity at all for this unit: above zero, at most `max_quantity` a line, at
+    most three decimals, and a whole number if the unit is counted? None when it is; else
+    (code, {}):
     `bad_quantity` (a counted unit) or `bad_amount` (a measure) for a number that cannot be
     asked for, `not_whole` for a fraction of a counted unit."""
     measure = is_measure(unit)
@@ -248,7 +260,7 @@ def check_range(quantity: Any, unit: str) -> tuple[str, dict] | None:
         q = Decimal(quantity)
     except (InvalidOperation, TypeError, ValueError):
         return wrong, {}
-    if not q.is_finite() or q <= 0 or q > MAX_QUANTITY or q != q.quantize(PLACES):
+    if not q.is_finite() or q <= 0 or q > max_quantity(unit) or q != q.quantize(PLACES):
         return wrong, {}
     if not measure and q != q.to_integral_value():
         return "not_whole", {}

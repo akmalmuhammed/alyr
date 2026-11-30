@@ -122,7 +122,7 @@ def _check_line(
     unit = item["unit"]
     wrong = qty.check_range(line.quantity, unit)
     if wrong is not None:
-        return _problem(c, wrong[0], entry)
+        return _problem(c, wrong[0], entry, most=f"{qty.max_quantity(unit):,}")
     state = entry.state(clock, for_date)
     if state.reason in ("hidden", "off"):
         return _problem(c, "unavailable", entry)

@@ -280,9 +280,11 @@ _WHOLE_ONLY = (
 
 def _check_lots(values: dict, measure: bool) -> None:
     """The smallest order and the step (pack size) of an item. A counted unit takes whole
-    numbers (1 to 999); a measure takes up to three decimals above zero (0.25 kg)."""
+    numbers (1 to 999); a measure takes up to three decimals above zero (0.25 kg), with more
+    room for grams and millilitres (`qty.max_quantity`)."""
     for key, name, most in (
-        ("min_order", "bad_minimum", MAX_QUANTITY), ("pack_size", "bad_pack", 100_000)
+        ("min_order", "bad_minimum", qty.max_quantity(values["unit"])),
+        ("pack_size", "bad_pack", 100_000),
     ):
         value = values[key]
         if value is None:
@@ -301,7 +303,7 @@ def _check_lots(values: dict, measure: bool) -> None:
         if not measure and value != int(value):
             raise ItemError(name, _WHOLE_ONLY)
         if key == "min_order" and not measure and value < 1:
-            raise ItemError(name, "The minimum order must be between 1 and 999.")
+            raise ItemError(name, f"The minimum order must be between 1 and {most:,}.")
 
 
 def _check_fields(values: dict, variants: list[dict]) -> None:
@@ -560,6 +562,19 @@ async def update_item(
         # Saved by the owner: it is theirs now (before anything else, since a sample cannot
         # be for sale and this save may put it on sale).
         await adopt_sample(conn, item_id, actor)
+    if (
+        "unit" in changed and qty.is_measure(before["unit"])
+        and not qty.is_measure(values["unit"])
+    ):
+        await _refuse_stranded_fraction(conn, item_id, clock.shop_day)
+    if (
+        "stock_rule" in changed and before["stock_rule"] == "count"
+        and values["stock_rule"] != "count"
+    ):
+        # Before the item is saved, while its stock is still in its old unit.
+        await _write_off(
+            conn, [v["id"] for v in current_variants], actor, "Stock counting switched off"
+        )
     if changed:
         sets = ", ".join(f"{k} = ${n}" for n, k in enumerate(changed, start=2))
         try:
@@ -859,7 +874,53 @@ async def _sync_variants(
             await _save_variant_custom(conn, variant_id, custom[sort])
     gone = [vid for vid in by_id if vid not in kept]
     if gone:
+        await _write_off(conn, gone, actor, "Choice removed")
         await conn.execute("update item_variants set active = false where id = any($1)", gone)
+
+
+async def _write_off(
+    conn: asyncpg.Connection, variant_ids: list[UUID], actor: Actor, reason: str
+) -> None:
+    """Take to nothing, with a line in the log, the stock of sizes that stop being counted:
+    otherwise it would leave the screens with no trace, and come back unchecked if counting
+    started again. No low-stock alert: nothing was sold."""
+    rows = await conn.fetch(
+        "select id, on_hand from item_variants where id = any($1) and on_hand <> 0 "
+        "order by id for no key update", variant_ids,
+    )
+    for row in rows:
+        await stock.move(
+            conn, row["id"], "adjusted", -row["on_hand"], actor, reason, alerts=False
+        )
+
+
+async def _refuse_stranded_fraction(
+    conn: asyncpg.Connection, item_id: UUID, today: date
+) -> None:
+    """An item may not become counted in whole units while part of a unit is on the shelf,
+    on today's or a later day's allowance, or held for an open order: the database would then
+    refuse the next sale or restock of it."""
+    await conn.execute(
+        "select 1 from item_variants where item_id = $1 order by id for no key update", item_id
+    )
+    stranded = await conn.fetchval(
+        "select exists (select 1 from item_variants v where v.item_id = $1 and v.active "
+        "  and v.on_hand <> trunc(v.on_hand)) "
+        "or exists (select 1 from variant_day_stock d "
+        "  join item_variants v on v.id = d.variant_id "
+        "  where v.item_id = $1 and d.day >= $2 and d.delta <> trunc(d.delta)) "
+        "or exists (select 1 from stock_holds h "
+        "  join item_variants v on v.id = h.variant_id join orders o on o.id = h.order_id "
+        "  where v.item_id = $1 and h.status in ('held', 'committed') "
+        "  and o.status not in ('done', 'cancelled') and h.quantity <> trunc(h.quantity))",
+        item_id, today,
+    )
+    if stranded:
+        raise ItemError(
+            "fraction_in_stock",
+            "Part of a unit is still in stock or held for an order. Count it to a whole number, "
+            "and finish or cancel those orders, before changing the unit.",
+        )
 
 
 def _q(value):

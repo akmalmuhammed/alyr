@@ -772,7 +772,10 @@ async def _confirm(ctx: Context, cart_: chat_cart.Cart, qid: str) -> list[Outbou
         notes.append(ctx.say("check_changed"))
         return [ctx.reply("\n".join(notes)), await _question(ctx, cart_.pending["id"], rows)]
     for row in rows:
-        if not chat_cart.add_line(cart_, row.item_id, row.variant_id, row.quantity, row.unit_price):
+        if not chat_cart.add_line(
+            cart_, row.item_id, row.variant_id, row.quantity, row.unit_price,
+            qty.max_quantity(row.entry.item["unit"]),
+        ):
             slug = ctx.slug
             link = order_link(ctx.web_url, slug, ctx.me, ctx.tenant_id) if slug else ""
             cart_.pending = None

@@ -272,9 +272,11 @@ async def _sold_out(conn, contact, lang, clock, entry, variant) -> list[Outbound
             conn, clock, item["id"], "counted", 0, "Sold out, said on WhatsApp", actor,
             variant["id"],
         )
+        counted_day = clock.shop_day if item["stock_rule"] == "daily_limit" else None
         change = await _log(conn, contact, "sold_out", item["id"], {}, {
             "variant_id": str(variant["id"]), "delta": result["difference"],
-            "day": clock.shop_day.isoformat() if item["stock_rule"] == "daily_limit" else None,
+            "day": counted_day.isoformat() if counted_day else None,
+            "count_id": await stock.last_count(conn, variant["id"], counted_day),
         })
         return [_undoable(contact, say("sold_out_variant_done", lang, name=label), lang, change)]
     if not item["available"]:
@@ -336,9 +338,11 @@ async def _stock(conn, contact, lang, clock, entry, variant, number) -> list[Out
     )
     if not result["difference"]:
         return [_plain(contact, say("stock_same", lang, name=label, n=unit(count)), lang)]
-    day = clock.shop_day.isoformat() if item["stock_rule"] == "daily_limit" else None
+    counted_day = clock.shop_day if item["stock_rule"] == "daily_limit" else None
     change = await _log(conn, contact, "stock", item["id"], {}, {
-        "variant_id": str(variant["id"]), "delta": result["difference"], "day": day,
+        "variant_id": str(variant["id"]), "delta": result["difference"],
+        "day": counted_day.isoformat() if counted_day else None,
+        "count_id": await stock.last_count(conn, variant["id"], counted_day),
         "before": result["before"], "counted": count,
     })
     body = say("stock_done", lang, name=label, n=unit(count), before=unit(result["before"]))
@@ -423,6 +427,10 @@ async def _put_back(conn, contact, lang, clock, entry, row, name):
     if action in ("sold_out", "stock"):  # a count, or one size set to nothing
         variant_id = UUID(after["variant_id"])
         day = date.fromisoformat(after["day"]) if after.get("day") else None
+        if await stock.counted_again(
+            conn, variant_id, day, after.get("count_id"), row["created_at"]
+        ):
+            return None
         balance = await stock.move(
             conn, variant_id, "adjusted", -after["delta"], actor,
             "Undo of a change made on WhatsApp", day,

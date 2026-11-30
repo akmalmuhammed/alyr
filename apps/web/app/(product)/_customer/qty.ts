@@ -61,6 +61,11 @@ export function lineUnit(q: number, unit: string, shown: boolean): string {
 
 /** The most one order line may ask for, as the API says. */
 export const MAX_QUANTITY = 999;
+/** Grams and millilitres are small, so a line of them may be larger (100 kg, 100 litres). */
+export const MAX_SMALL_QUANTITY = 100_000;
+/** The most one line may ask for in a unit: the same rule as the API's `qty.max_quantity`. */
+export const maxQuantity = (unit?: string | null): number =>
+  unit === "g" || unit === "ml" ? MAX_SMALL_QUANTITY : MAX_QUANTITY;
 
 // ── thousandths ───────────────────────────────────────────
 
