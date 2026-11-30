@@ -5,6 +5,9 @@ that changes behaviour; internal-only work can be grouped. Versions follow phase
 (`0.<phase>.<n>`), tagged on main when a phase demo works (docs/hygiene.md).
 
 ## Unreleased
+
+## v0.3.30 (1 Dec 2026)
+- Discovery opens in its new screens for every business, in every state (not connected, recorded by ALYR, first check-up, running, failed, staff), with Reviews, Reports and Settings beside the tabs; "Classic view" still goes back. Old asks that would have changed a business's own website are closed as the owner's step (migration 0175).
 - Stock and order figures that could be wrong are fixed: counting a daily-limit item while it sells ends at the count; an item cannot change from kg to a counted unit while part of a unit is in stock or held for an order; two orders on account sent together can no longer both pass the credit limit; undoing a count (WhatsApp, connected apps) is refused once someone has counted again; a removed size, or counting switched off, writes its stock off in the log instead of hiding it; a percentage price change says which size and group prices stay; the Stock tab uses the shop's and the item's own low-stock number and lists every item, not only the first 500; one line takes up to 100,000 g or ml (D-200).
 
 ## v0.3.29 (28 Nov 2026)
