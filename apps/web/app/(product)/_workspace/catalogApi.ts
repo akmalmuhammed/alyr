@@ -213,6 +213,8 @@ export type StaffNumber = {
 export type Change = {
   id: string; name: string; name_ar: string; before: Record<string, unknown>; after: Record<string, unknown>;
   before_text?: string; after_text?: string;
+  /** Prices a percentage change leaves as they are: "size_prices", "group_prices". */
+  keeps?: string[];
 };
 export type Skip = { id: string; name: string; name_ar: string; code: string; message: string; message_ar: string };
 export type BulkPlan = {

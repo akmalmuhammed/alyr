@@ -8,7 +8,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatPrice, type Lang } from "../price";
 import { missing, most, next, problem, smallest, step, unitPrice, type Problem } from "./cart";
-import { cmpQty, fmtQty, fmtQtyUnit, lineTotal, maxQty, minQty, readQty, subQty, unitFor, unitShort } from "../qty";
+import { cmpQty, fmtQty, fmtQtyUnit, lineTotal, maxQty, maxQuantity, minQty, readQty, subQty, unitFor, unitShort } from "../qty";
 import { say, T } from "./copy";
 import { PriceLine, StatusLine } from "./ItemCard";
 import type { Group, Item } from "./types";
@@ -100,6 +100,8 @@ export function ItemSheet({
   const cap = most(item, variantId);
   const sized = item.variants.length > 1;
 
+  const upTo = maxQuantity(item.unit).toLocaleString("en-US");
+
   /** One sentence for why an amount cannot be ordered. */
   const describe = (p: Problem): string => {
     const u = (n: number) => fmtQtyUnit(n, unitFor(item), lang);
@@ -107,14 +109,14 @@ export function ItemSheet({
     if (p.code === "below_minimum") return t.amountBelow(name, u(p.minimum ?? 0));
     if (p.code === "off_step") return t.amountOffStep(name, u(p.step ?? 1), u(p.suggest ?? 1));
     if (p.code === "not_enough") return t.amountTooMuch(name, u(p.left ?? 0));
-    return t.amountBad(name);
+    return t.amountBad(name, upTo);
   };
   /** The amount is now `q`: the stepper, the quick amounts and the box all say the same. */
   const setAmount = (q: number) => { setQty(q); setTyped(fmtQty(q)); setAmountError(""); };
   function typeAmount(text: string) {
     setTyped(text);
     const q = readQty(text);
-    if (q === null) { setAmountError(t.amountBad(name)); return; }
+    if (q === null) { setAmountError(t.amountBad(name, upTo)); return; }
     const p = problem(item, q, variantId);
     if (p) { setAmountError(describe(p)); return; }
     setQty(q);

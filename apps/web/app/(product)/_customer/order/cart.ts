@@ -5,7 +5,7 @@
 // change is shown before payment (`ReviewSheet`).
 
 import {
-  addQty, ceilToStep, cmpQty, isMeasure, isMultiple, lineTotal, MAX_QUANTITY as QTY_MAX, maxQty,
+  addQty, ceilToStep, cmpQty, isMeasure, isMultiple, lineTotal, MAX_QUANTITY as QTY_MAX, maxQty, maxQuantity,
   milli, minQty, subQty,
 } from "../qty.ts";
 import type { Item } from "./types";
@@ -53,16 +53,17 @@ export function smallest(item: Pick<Item, "min_order" | "pack_size" | "unit"> & 
 }
 
 /** The most that can be asked for: what is left when that is small enough to be told. */
-export function most(item: Pick<Item, "left" | "variants">, variantId?: string | null): number {
+export function most(item: Pick<Item, "left" | "variants"> & Partial<Pick<Item, "unit">>, variantId?: string | null): number {
   const variant = variantId ? item.variants?.find((v) => v.id === variantId) : undefined;
   const left = variant?.left ?? item.left;
-  return left === null || left === undefined ? MAX_QUANTITY : minQty(left, MAX_QUANTITY);
+  const ceiling = maxQuantity(item.unit);
+  return left === null || left === undefined ? ceiling : minQty(left, ceiling);
 }
 
 /** The quantity after pressing + (dir 1) or - (dir -1). Below the smallest it is removed (0);
  *  at the most there is no further. */
 export function next(item: Rules, qty: number, dir: 1 | -1, variantId?: string | null): number {
-  const cap = most({ left: item.left, variants: item.variants ?? [] }, variantId);
+  const cap = most({ left: item.left, variants: item.variants ?? [], unit: item.unit }, variantId);
   if (dir === 1) {
     const to = qty === 0 ? smallest(item) : addQty(qty, step(item));
     return cmpQty(to, cap) <= 0 ? to : qty;
@@ -82,14 +83,14 @@ export type Problem = {
 /** Why a typed amount cannot be ordered, or `null` when it can. The same rules the API applies
  *  (`qty.check`), so a customer is told before the checkout is. */
 export function problem(item: Rules, q: number, variantId?: string | null): Problem | null {
-  if (!(q > 0) || cmpQty(q, MAX_QUANTITY) > 0) return { code: "bad" };
+  if (!(q > 0) || cmpQty(q, maxQuantity(item.unit)) > 0) return { code: "bad" };
   const by = step(item);
   if (!isMeasure(item.unit) && milli(q) % 1000 !== 0) return { code: "not_whole" };
   if (cmpQty(q, item.min_order) < 0) return { code: "below_minimum", minimum: item.min_order };
   if (item.unit !== "box" && item.unit !== "pack" && !isMultiple(q, by)) {
     return { code: "off_step", step: by, suggest: ceilToStep(q, by) };
   }
-  const cap = most({ left: item.left, variants: item.variants ?? [] }, variantId);
+  const cap = most({ left: item.left, variants: item.variants ?? [], unit: item.unit }, variantId);
   if (cmpQty(q, cap) > 0) return { code: "not_enough", left: cap };
   return null;
 }

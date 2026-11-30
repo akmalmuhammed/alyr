@@ -30,7 +30,6 @@ MISS_WINDOW = timedelta(minutes=10)
 MISS_LIMIT = 5
 MAX_LINES = 30
 MAX_OPEN = 500
-MAX_QUANTITY = 999
 
 
 @dataclass
@@ -182,7 +181,8 @@ def drop_coupons(cart: Cart, codes: list[str]) -> None:
 
 
 def add_line(
-    cart: Cart, item_id: UUID, variant_id: UUID | None, quantity: "qty.Qty", price: int
+    cart: Cart, item_id: UUID, variant_id: UUID | None, quantity: "qty.Qty", price: int,
+    most: int = qty.MAX_QUANTITY,
 ) -> bool:
     """Put a line in the draft, adding to the line for the same item and size. False when
     the draft is full."""
@@ -190,13 +190,13 @@ def add_line(
         if line["item_id"] == str(item_id) and line["variant_id"] == (
             str(variant_id) if variant_id else None
         ):
-            line["quantity"] = qty.norm(min(line["quantity"] + quantity, MAX_QUANTITY))
+            line["quantity"] = qty.norm(min(line["quantity"] + quantity, most))
             line["price"] = price
             return True
     if len(cart.lines) >= MAX_LINES:
         return False
     cart.lines.append({
         "item_id": str(item_id), "variant_id": str(variant_id) if variant_id else None,
-        "quantity": qty.norm(min(quantity, MAX_QUANTITY)), "price": price,
+        "quantity": qty.norm(min(quantity, most)), "price": price,
     })
     return True

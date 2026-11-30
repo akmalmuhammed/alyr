@@ -39,7 +39,6 @@ from alyr.modules.items import groups as price_groups
 from alyr.modules.items import holds as stock_holds
 from alyr.modules.items.cart import CartLine
 from alyr.modules.items.clock import ShopClock
-from alyr.modules.items.service import MAX_QUANTITY
 from alyr.modules.items.service import load as load_items
 from alyr.modules.ledger import service as ledger
 from alyr.modules.orders import pay_ways, staff_alert, totals, track_link
@@ -416,8 +415,8 @@ async def create_order(
     ]
     for line in lines:
         # (a fraction is judged against the item's unit and step by the cart check below)
-        if not 0 < line.quantity <= MAX_QUANTITY:
-            raise OrderError("bad_quantity", "Quantity must be between 1 and 999.")
+        if not 0 < line.quantity <= qty.LINE_CEILING:
+            raise OrderError("bad_quantity", "That quantity is more than one line can take.")
 
     shop_clock = await clock.load(conn, now)
     # The customer's price group decides every price on the order. The order keeps its
@@ -472,6 +471,9 @@ async def create_order(
     if payment == "account":
         if not contact["credit_limit"] > 0:
             raise _plain("no_account")
+        # One order on account at a time per customer, from before the balance is read until
+        # the order is saved: two sent together would each see room under the limit.
+        await conn.execute("select pg_advisory_xact_lock(hashtext($1))", f"credit:{contact_id}")
         balance = (await ledger.aged(conn, contact_id)).balance
         if balance + total > contact["credit_limit"]:
             raise _plain("over_limit", limit_amount=contact["credit_limit"])

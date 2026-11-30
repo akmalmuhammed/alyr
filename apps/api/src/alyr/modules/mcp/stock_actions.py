@@ -40,7 +40,8 @@ REASON = "Set through a connected app"
 MAX_OPTIONS = 5
 STOCKED = availability.STOCKED
 UNDO_NOTE = (
-    "undo_stock_change puts it back, as long as it has not been changed again since."
+    "undo_stock_change puts it back: a switch while it has not been changed again, a count "
+    "while nobody has counted that item again."
 )
 
 
@@ -296,6 +297,7 @@ async def mark_sold_out(conn: asyncpg.Connection, caller: Caller, args: dict) ->
         after = {
             "variant_id": str(plan.variant["id"]), "delta": qty.fmt(result["difference"]),
             "day": _day_of(plan).isoformat() if _day_of(plan) else None,
+            "count_id": await stock.last_count(conn, plan.variant["id"], _day_of(plan)),
         }
     else:
         try:
@@ -329,7 +331,8 @@ async def set_stock(conn: asyncpg.Connection, caller: Caller, args: dict) -> dic
         {"variant_id": str(plan.variant["id"]), "counted": qty.fmt(result["before"])},
         {"variant_id": str(plan.variant["id"]), "delta": qty.fmt(result["difference"]),
          "counted": qty.fmt(result["counted"]),
-         "day": _day_of(plan).isoformat() if _day_of(plan) else None},
+         "day": _day_of(plan).isoformat() if _day_of(plan) else None,
+         "count_id": await stock.last_count(conn, plan.variant["id"], _day_of(plan))},
     )
     return await _answer(
         conn, plan, change,
@@ -383,8 +386,15 @@ async def plan_undo(conn: asyncpg.Connection, caller: Caller, args: dict) -> Und
         raise ActionError("That size or colour no longer exists, so it cannot be undone.")
     delta = qty.parse(after["delta"], allow_zero=True, allow_negative=True)
     day = date.fromisoformat(after["day"]) if after.get("day") else None
-    have = availability.variant_left(item, variant, entry.deltas, day or clock.shop_day)
     sized = _name(item, variant)
+    if await stock.counted_again(
+        conn, variant["id"], day, after.get("count_id"), row["created_at"]
+    ):
+        raise ActionError(
+            f"{sized} has been counted again since, so that count cannot be taken back. "
+            "Nothing was changed."
+        )
+    have = availability.variant_left(item, variant, entry.deltas, day or clock.shop_day)
     unit = qty.shown(item["unit"], item["pack_size"], item["min_order"])
     if have is not None and have + (-delta) < 0:
         raise ActionError(

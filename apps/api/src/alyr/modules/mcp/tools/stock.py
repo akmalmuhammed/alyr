@@ -141,8 +141,9 @@ declare(
     title="Undo a stock change",
     description=(
         "Take back a change made with mark_sold_out, mark_back_in_stock or set_stock, using the "
-        "change_id from that answer. It works only while the item has not been changed again "
-        "since, and only for the person who made the change or an owner or admin. First call "
+        "change_id from that answer. A switch is put back only while it has not been changed "
+        "again, a count only while nobody has counted that item again, and only for the person "
+        "who made the change or an owner or admin. First call "
         "gives a preview and a confirm token: show it to the owner and wait for their yes."
     ),
     input_schema={

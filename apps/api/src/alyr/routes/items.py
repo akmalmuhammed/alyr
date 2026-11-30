@@ -33,7 +33,7 @@ from alyr.modules.items import (
     template,
 )
 from alyr.modules.items import service as items
-from alyr.modules.items.qty import quantity_field
+from alyr.modules.items.qty import LINE_CEILING, quantity_field
 from alyr.routes.deps import current_staff
 
 router = APIRouter(prefix="/api/items", tags=["items"])
@@ -146,7 +146,7 @@ class ItemChanges(BaseModel):
     sale_ends_at: AwareDatetime | None = None
     unit: Unit | None = None
     pack_size: quantity_field(gt=0, le=100_000) | None = None
-    min_order: quantity_field(gt=0, le=999) | None = None
+    min_order: quantity_field(gt=0, le=LINE_CEILING) | None = None
     low_stock_at: quantity_field(ge=0, le=100_000) | None = Field(
         default=None, description="This item's own low-stock number; null uses the shop's",
     )

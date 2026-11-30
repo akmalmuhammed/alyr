@@ -175,6 +175,7 @@ export function CatalogBulk({ lang, ids, canEdit, categories, push, onClose, onD
                       <Icon name="arrow" className="sh-ico ct-flip ct-pv-arrow" />
                       <b className="ct-pv-to num" dir="auto">{to}</b>
                     </span>
+                    {(c.keeps ?? []).map((k) => <span key={k} className="ct-pv-why">{t.keeps[k]}</span>)}
                   </li>
                 );
               })}

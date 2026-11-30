@@ -18,6 +18,7 @@ import { CatalogDiscounts } from "./CatalogDiscounts";
 import { CatalogDelivery } from "./CatalogDelivery";
 import { DELIVERY } from "./deliveryCopy";
 import { Announce, Icon, Layer, Switch, Tile, ToastLayer, useToasts } from "./CatalogUi";
+import { isLow } from "./stockRules";
 import { CatalogEdit } from "./CatalogEdit";
 import { CatalogFeatures } from "./CatalogFeatures";
 import { CatalogFields } from "./CatalogFields";
@@ -65,7 +66,8 @@ function statusLine(item: Item, t: Copy, lowAt: number, lang: Lang) {
   else if (SCHEDULE_REASONS.includes(item.availability.reason)) pills.push({ text: t.notNow, tone: "quiet" });
   const left = item.availability.left;
   if (item.status === "live" && left !== null && left > 0 && item.availability.reason === "") {
-    const low = item.stock_rule === "count" && item.variants.some((v) => v.active && v.on_hand > 0 && v.on_hand <= lowAt);
+    // The same rule as the filter, the alerts and the Stock tab: the item's own number wins.
+    const low = item.stock_rule === "count" && item.variants.some((v) => v.active && isLow(v.on_hand, false, item.low_stock_at, lowAt));
     const shown = fmtQtyUnit(left, unitFor(item), lang);
     const text = item.stock_rule === "daily_limit" ? t.leftToday(shown) : t.left(shown);
     pills.push({ text, tone: low ? "wait" : "quiet" });

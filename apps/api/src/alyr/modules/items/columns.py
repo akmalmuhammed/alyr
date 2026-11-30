@@ -135,9 +135,9 @@ COLUMNS: tuple[Column, ...] = (
         ("minimum order", "min order", "moq", "minimum", "min qty", "الحد الأدنى للطلب",
          "أقل طلب"), 12,
         Text("The least a customer can order, from 1 to 999 (for something sold by weight or "
-             "volume it can be a fraction, such as 0.25).",
+             "volume it can be a fraction, such as 0.25; grams and millilitres up to 100,000).",
              "أقل كمية يمكن للعميل طلبها، من 1 إلى 999 (وللمباع بالوزن أو الحجم يمكن أن تكون "
-             "كسراً، مثل 0.25)."),
+             "كسراً، مثل 0.25؛ وبالغرام والمليلتر حتى 100,000)."),
     ),
     Column(
         "tags", "Tags", "الوسوم", "list",

@@ -10,7 +10,7 @@ import {
   activityText, api, fromDirhams, nameOf, sayError, stamp, toDirhams, toInt, toQty, toSignedDirhams, whoIs,
   type ActivityRow, type Access, type Category, type CostWarning, type CustomField, type FieldsView, type GroupPriceRow, type Group, type Item, type Photo, type PriceGroup, type PriceRow, type Rule, type Setup, type Status, type Window,
 } from "./catalogApi";
-import { fmtQty, fmtQtyUnit, isMeasure, qtyForApi, sumQty, UNITS as ALL_UNITS, unitOf, unitShort } from "../_customer/qty";
+import { fmtQty, fmtQtyUnit, isMeasure, maxQuantity, qtyForApi, sumQty, UNITS as ALL_UNITS, unitOf, unitShort } from "../_customer/qty";
 import { COPY, type Copy, type Lang } from "./catalogCopy";
 import { CatalogPhotos } from "./CatalogPhotos";
 import { CodeBox } from "./CatalogCode";
@@ -134,7 +134,7 @@ function build(form: Form, t: Copy, existing: Item | null, defs: CustomField[] =
   const measure = isMeasure(form.unit);
   const q = (x: number | null) => (x === null ? null : qtyForApi(x));
   const minOrder = toQty(form.minOrder, form.unit);
-  if (minOrder === null || minOrder > 999 || (measure ? minOrder <= 0 : minOrder < 1)) {
+  if (minOrder === null || minOrder > maxQuantity(form.unit) || (measure ? minOrder <= 0 : minOrder < 1)) {
     problems.min = measure ? t.errors.bad_amount : t.errors.bad_minimum;
   }
   const packSize = form.packSize.trim() ? toQty(form.packSize, form.unit) : null;

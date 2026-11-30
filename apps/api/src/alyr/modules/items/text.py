@@ -37,8 +37,8 @@ MESSAGES: dict[str, tuple[str, str]] = {
         "المتبقي من «{name}» {left} فقط. اطلب {left} أو أقل.",
     ),
     "bad_quantity": (
-        "Choose a quantity of {name} between 1 and 999.",
-        "اختر كمية من «{name}» بين 1 و999.",
+        "Choose a quantity of {name} between 1 and {most}.",
+        "اختر كمية من «{name}» بين 1 و{most}.",
     ),
     # A fraction of something counted (a piece, a box), and a quantity of a measure (kg, litre)
     # that cannot be asked for (ALY-149).
@@ -47,8 +47,8 @@ MESSAGES: dict[str, tuple[str, str]] = {
         "«{name}» يُباع بالقطعة الكاملة. اختر عدداً صحيحاً.",
     ),
     "bad_amount": (
-        "Choose a quantity of {name} above zero, up to 999.",
-        "اختر كمية من «{name}» أكبر من صفر وحتى 999.",
+        "Choose a quantity of {name} above zero, up to {most}.",
+        "اختر كمية من «{name}» أكبر من صفر وحتى {most}.",
     ),
     "off_step": (
         "{name} is sold in steps of {pack}. Choose {suggest}.",
@@ -198,7 +198,7 @@ def say(code: str, lang: str, details: dict, today: date | None = None) -> str:
     `next_date` and `for_date` (datetimes and dates on the shop's wall clock); they are
     turned into words here, against `today`."""
     lang = "ar" if lang == "ar" else "en"
-    words = dict(details)
+    words = {"most": "999", **details}
     for key in _NAMED:
         if lang == "ar" and details.get(f"{key}_ar"):
             words[key] = details[f"{key}_ar"]

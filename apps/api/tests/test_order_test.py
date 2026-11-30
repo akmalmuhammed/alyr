@@ -256,6 +256,9 @@ FINE_WITHOUT = {
         "one customer's own previous order",
     ("core/readiness.py", "select 1 from orders o join contacts c on c.id = o.contact_id"):
         "the go-live check that the owner tried an order IS the test order",
+    ("modules/items/service.py", "select exists (select 1 from item_variants v where v.item_id"):
+        "whether any open order holds part of a unit: a test order's hold would be put back like "
+        "any other, so it blocks a change of unit too",
 }
 
 READS_ORDERS = re.compile(r"\b(from|join)\s+orders\b", re.IGNORECASE)

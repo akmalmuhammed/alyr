@@ -5,6 +5,7 @@ that changes behaviour; internal-only work can be grouped. Versions follow phase
 (`0.<phase>.<n>`), tagged on main when a phase demo works (docs/hygiene.md).
 
 ## Unreleased
+- Stock and order figures that could be wrong are fixed: counting a daily-limit item while it sells ends at the count; an item cannot change from kg to a counted unit while part of a unit is in stock or held for an order; two orders on account sent together can no longer both pass the credit limit; undoing a count (WhatsApp, connected apps) is refused once someone has counted again; a removed size, or counting switched off, writes its stock off in the log instead of hiding it; a percentage price change says which size and group prices stay; the Stock tab uses the shop's and the item's own low-stock number and lists every item, not only the first 500; one line takes up to 100,000 g or ml (D-200).
 
 ## v0.3.29 (28 Nov 2026)
 - Discovery 2.0, the redesigned owner screens, behind `?ui=2` (the classic screens stay the default): This week, Why, Checks, Answers, Proof and Set up in English and Arabic (the Arabic a draft until ALY-66), with the life of each change, a week chart of the business's own orders and bookings, a plain sentence for every check, folded matches and not-measured rows, phone numbers formatted as "+974 5555 0101", and the owner's full name in the sidebar (#359, #361, #365, #370, #372, #373).

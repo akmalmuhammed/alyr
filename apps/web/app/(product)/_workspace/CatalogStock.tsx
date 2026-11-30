@@ -11,6 +11,7 @@ import { api, nameOf, sayError, stamp, toQty, whoIs, type Item, type ListResult,
 import { COPY, type Lang } from "./catalogCopy";
 import { Field, Icon, Sheet, Tile, type Toast } from "./CatalogUi";
 import { StockValue } from "./Margin";
+import { allPages, isLow } from "./stockRules";
 
 type Push = (text: string, options?: { tone?: Toast["tone"]; undo?: () => void }) => number;
 type Mode = "received" | "wasted" | "count";
@@ -31,6 +32,7 @@ function systemOf(item: Item, v: Variant) {
 export function CatalogStock({ lang, onChanged, push, clear, costs = false }: { lang: Lang; onChanged: () => void; push: Push; clear: () => void; costs?: boolean }) {
   const t = COPY[lang];
   const [items, setItems] = useState<Item[] | null>(null);
+  const [shopLow, setShopLow] = useState(0);
   const [log, setLog] = useState<Movement[]>([]);
   const [failed, setFailed] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
@@ -38,10 +40,11 @@ export function CatalogStock({ lang, onChanged, push, clear, costs = false }: { 
   const load = useCallback(async () => {
     try {
       const [list, moves] = await Promise.all([
-        api<ListResult>("/api/items?filter=stocked&limit=500"),
+        allPages<Item, ListResult>((offset, limit) => api<ListResult>(`/api/items?filter=stocked&limit=${limit}&offset=${offset}`), 500),
         api<{ log: Movement[] }>("/api/items/stock-log?limit=40"),
       ]);
       setItems(list.items);
+      setShopLow(list.low_stock_at);
       setLog(moves.log);
       setFailed(false);
     } catch {
@@ -92,7 +95,7 @@ export function CatalogStock({ lang, onChanged, push, clear, costs = false }: { 
             const name = nameOf(item, lang) || t.untitled;
             const size = variant.is_default ? "" : nameOf(variant, lang);
             const daily = item.stock_rule === "daily_limit";
-            const low = !daily && system > 0 && system <= 5;
+            const low = isLow(system, daily, item.low_stock_at, shopLow);
             return (
               <li key={variant.id} className="ct-stockrow">
                 <span className="ct-photo sm"><Tile photo={item.cover} sizes="56px" labels={labels} /></span>

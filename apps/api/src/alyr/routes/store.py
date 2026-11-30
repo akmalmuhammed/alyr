@@ -27,8 +27,7 @@ from alyr.core.normalise import fmt_qar, fmt_qar_ar, shown_name
 from alyr.modules.items import clock, delivery, demand, discounts, features, template, text
 from alyr.modules.items import groups as price_groups
 from alyr.modules.items.cart import CartLine
-from alyr.modules.items.qty import quantity_field
-from alyr.modules.items.service import MAX_QUANTITY
+from alyr.modules.items.qty import LINE_CEILING, quantity_field
 from alyr.modules.orders import page, service
 from alyr.routes import customer_link
 
@@ -63,7 +62,7 @@ TOKEN = Field(
 
 class Line(BaseModel):
     product_id: UUID
-    quantity: quantity_field(gt=0, le=MAX_QUANTITY)
+    quantity: quantity_field(gt=0, le=LINE_CEILING)
     variant_id: UUID | None = Field(default=None, description="The size or colour chosen")
     option_ids: list[UUID] = Field(default_factory=list, max_length=20)
     expected_price: int | None = Field(

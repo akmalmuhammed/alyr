@@ -396,7 +396,8 @@ def _parse_cell(column: columns.Column, cell: object) -> object:
         # A whole number, or up to three decimals for something sold by weight or volume; the
         # item's unit decides whether a fraction is allowed (`_check_quantities`).
         low, high = {
-            "pack_size": (Decimal("0.001"), 100_000), "min_order": (Decimal("0.001"), 999),
+            "pack_size": (Decimal("0.001"), 100_000),
+            "min_order": (Decimal("0.001"), qty.LINE_CEILING),
             "stock": (0, 1_000_000), "low_stock": (0, 100_000), "per_day": (0, 1_000_000),
         }[key]
         return values.parse_qty(cell, low, high)

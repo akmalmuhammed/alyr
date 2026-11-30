@@ -96,6 +96,17 @@ class Plan:
         }
 
 
+def _kept_prices(entry) -> list[str]:
+    """The prices of an item that a percentage change leaves as they are: what a size costs
+    more than the item, and what a price group pays. The preview says so."""
+    kept = []
+    if any(v["price_delta"] for v in entry.active_variants):
+        kept.append("size_prices")
+    if entry.group_prices:
+        kept.append("group_prices")
+    return kept
+
+
 def _scaled(value: int, percent: int) -> int:
     """`value` changed by `percent`, to the nearest whole unit, halves rounding up."""
     return (value * (100 + percent) + 50) // 100
@@ -195,6 +206,7 @@ async def plan(
                 after = {"price": price, "sale_price": sale}
                 moved = _change(item, before, after)
                 moved["before_text"], moved["after_text"] = fmt_qar(i["price"]), fmt_qar(price)
+                moved["keeps"] = _kept_prices(entry)
                 result.changes.append(moved)
         elif action == "move_category":
             if i["category"] == clean["category"]:
