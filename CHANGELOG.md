@@ -5,6 +5,7 @@ that changes behaviour; internal-only work can be grouped. Versions follow phase
 (`0.<phase>.<n>`), tagged on main when a phase demo works (docs/hygiene.md).
 
 ## Unreleased
+- Internal: the tests of the Sunday report's spread queue a coming week instead of the week of 1 Nov 2026 and read that week's job only: once its Sunday had passed the app under test ran the report and the weeks after it, and the test read whichever row came first (failed in CI on 28 Nov 2026; nothing in the product changed).
 
 ## v0.3.30 (1 Dec 2026)
 - Discovery opens in its new screens for every business, in every state (not connected, recorded by ALYR, first check-up, running, failed, staff), with Reviews, Reports and Settings beside the tabs; "Classic view" still goes back. Old asks that would have changed a business's own website are closed as the owner's step (migration 0175).
