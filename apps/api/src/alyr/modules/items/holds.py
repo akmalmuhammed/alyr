@@ -50,7 +50,7 @@ async def release(conn: asyncpg.Connection, order_id: UUID, actor: Actor, reason
     holds = await conn.fetch(
         "update stock_holds set status = 'released', released_at = now(), released_reason = $2 "
         "where order_id = $1 and status in ('held', 'committed') "
-        "returning variant_id, quantity, day",
+        "returning variant_id, quantity, day, handed_over_at",
         order_id, reason,
     )
     # In the same order checkout takes stock in, so two orders being given back (or one being
@@ -58,7 +58,7 @@ async def release(conn: asyncpg.Connection, order_id: UUID, actor: Actor, reason
     for hold in sorted(holds, key=lambda h: (str(h["variant_id"]), h["day"] or date.min)):
         balance = await stock.move(
             conn, hold["variant_id"], "cancelled_restocked", hold["quantity"], actor, reason,
-            hold["day"], order_id,
+            hold["day"], order_id, returned=hold["handed_over_at"] is not None,
         )
         if balance is None:  # putting units back always fits; a None means the variant is gone
             raise RuntimeError(f"could not put stock back for order {order_id}")

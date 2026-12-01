@@ -14,6 +14,7 @@ import httpx
 from alyr.config import get_settings
 from alyr.core.templates import CATALOGUE
 from alyr.migrate import MIGRATIONS
+from alyr.modules.items import stock_ledger
 from alyr.seed import DEMO_SLUG
 
 OK, BAD, WARN = "  ok ", "  !! ", "  -- "
@@ -65,6 +66,15 @@ async def _database(report: Report) -> None:
                 "Stock numbers match their logs" if not drifted
                 else f"{drifted} item variants have a stock number that differs from its log",
                 "" if not drifted else "Do not edit stock by hand; see specs/001-catalog-engine",
+            )
+            # The stock ledger shadows the number until the reads move to it (spec 071). This
+            # connection is the owner's, so it sees every shop.
+            apart = len(await stock_ledger.mismatches(conn))
+            report.line(
+                OK if not apart else BAD,
+                "The stock ledger agrees with the stock numbers" if not apart
+                else f"The stock ledger differs from the stock numbers for {apart} sizes",
+                "" if not apart else "See specs/071-stock-ledger/spec.md, the check",
             )
         shop = await conn.fetchval("select name from tenants where slug = $1", DEMO_SLUG)
         report.line(
