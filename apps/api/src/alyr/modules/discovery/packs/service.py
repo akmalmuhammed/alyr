@@ -16,9 +16,10 @@ pass or a miss.
 import asyncpg
 
 from alyr.core.actions import ALL_ROLES, Caller, register
-from alyr.modules.discovery import actions, engine, proposals
+from alyr.modules.discovery import actions, engine
 from alyr.modules.discovery.errors import DiscoveryError
 from alyr.modules.discovery.packs import registry as reg
+from alyr.modules.discovery.packs import set_aside as aside
 from alyr.modules.discovery.packs import store
 
 MAX_KEY = 40
@@ -28,13 +29,15 @@ def _registry() -> reg.Registry:
     return engine.PACKS  # read at call time: see engine.PACKS
 
 
-def _trade_view(trade: reg.Trade, lang: str) -> dict:
+def _trade_view(registry: reg.Registry, pack: reg.Pack, trade: reg.Trade, lang: str) -> dict:
     return {
         "key": trade.key,
         "title": trade.title(lang),
         "title_en": trade.title_en,
         "title_ar": trade.title_ar,
         "overlays": list(trade.overlays),
+        # How many checks a business of this trade gets (core, family, overlays, minus skips).
+        "checks": len(registry.select(pack.id, trade.key).rule_ids),
     }
 
 
@@ -54,7 +57,7 @@ def pack_view(registry: reg.Registry, pack: reg.Pack, lang: str) -> dict:
         "title": pack.title(lang),
         "title_en": pack.title_en,
         "title_ar": pack.title_ar,
-        "trades": [_trade_view(t, lang) for t in pack.trades],
+        "trades": [_trade_view(registry, pack, t, lang) for t in pack.trades],
         "rules": list(registry.expand(pack)),
         "checks": len(registry.expand(pack)),
         "total_checks": total,
@@ -126,17 +129,7 @@ async def set_pack(conn: asyncpg.Connection, caller: Caller, args: dict) -> dict
         return await _current(conn, lang)
     await store.save(conn, family, trade)
     # Findings of checks this pack leaves out: no check-up will look at them again.
-    left_out = [r for r in before.rule_ids if r not in after.rule_ids]
-    set_aside = 0
-    if left_out:
-        rows = await conn.fetch(
-            "update discovery_findings set status = 'skipped', updated_at = now() "
-            "where status = 'open' and rule_id = any($1) returning id",
-            left_out,
-        )
-        for row in rows:
-            await proposals.expire_for_finding(conn, row["id"], "finding_skipped")
-        set_aside = len(rows)
+    set_aside = await aside.left_out(conn, after.rule_ids)
     await actions._record(
         conn, caller, await conn.fetchval(f"select {actions._TENANT}"), "pack.set",
         {"family": family, "trade": trade or "", "from_family": before.family or "",

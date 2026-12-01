@@ -14,4 +14,6 @@ ERRORS: dict[str, tuple[str, str]] = {
 STEP: dict[str, str] = {
     "rules.more": "Checked against the business's own records: "
     "{passed} passed, {failed} found, {unmeasured} not measured.",
+    # Added to the sentence about the saved list, when there were any (`set_aside.py`).
+    "findings.aside": "Set aside {n}: this business is not checked for them any more.",
 }
