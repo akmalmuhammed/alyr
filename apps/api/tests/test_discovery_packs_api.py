@@ -4,6 +4,7 @@ that runs the business's pack and keeps which one, "N of M checks match" on the 
 was not measured left out, the first-party facts handed to the rules once per check-up, and a new
 vertical added as data only."""
 
+import dataclasses
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -11,14 +12,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from alyr.modules.discovery import engine, packs, proposals, rules
+from alyr.modules.discovery import engine, gulf, packs, proposals, rules
 from discovery_proposals_support import activity
 from discovery_support import by_rule, discovery_shop, findings, run_check_up, turn_on_sample
 from test_consent import owner_sql
 
 BASE = "/api/discovery"
 # The core pack: the twelve rules and every first-party rule (`firstparty.py`, once installed).
-CORE = len(rules.RULES) + len(engine.FIRSTPARTY_RULES)
+# One more: the hours in season (`gulf.py`).
+CORE = len(rules.RULES) + len(engine.FIRSTPARTY_RULES) + 1
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "packs" / "mobile_services.json"
 
 
@@ -58,7 +60,7 @@ def test_every_role_reads_the_packs_with_titles_in_both_languages_trades_and_cou
     assert core["kind"] == "core" and core["checks"] == core["total_checks"] == CORE
     assert core["title"] == core["title_ar"] and core["title_en"]
     food = items["food"]
-    assert food["total_checks"] == CORE and food["checks"] == 0
+    assert food["total_checks"] == CORE + 1 and food["checks"] == 1  # delivery-app hours
     assert {t["key"] for t in food["trades"]} == {"restaurant", "cafe", "bakery"}
     assert all(t["title_en"] and t["title_ar"] and t["title"] == t["title_ar"]
                for t in food["trades"])
@@ -152,7 +154,7 @@ def test_a_check_up_keeps_its_pack_and_the_overview_says_n_of_m_checks_match(sho
     kept = last_run(shop)
     assert kept["pack"] == {"family": "food", "trade": "bakery", "overlays": [],
                             "packs": ["core", "food"]}
-    assert {e["pack"] for e in kept["checks"]} == {"core"}
+    assert {e["rule"] for e in kept["checks"] if e["pack"] != "core"} == {"app_hours"}
     checks = shop.agent.get(f"{BASE}/overview").json()["checks"]
     states = [e["state"] for e in kept["checks"]]
     assert checks["matched"] == states.count("pass")
@@ -162,11 +164,12 @@ def test_a_check_up_keeps_its_pack_and_the_overview_says_n_of_m_checks_match(sho
     assert (checks["family"], checks["trade"]) == ("food", "bakery")
     assert [(p["id"], p["kind"]) for p in checks["by_pack"]] == [("core", "core"),
                                                                 ("food", "family")]
-    core = checks["by_pack"][0]
-    assert {k: core[k] for k in ("matched", "measured", "total", "not_measured")} == {
-        k: checks[k] for k in ("matched", "measured", "total", "not_measured")}
-    assert checks["by_pack"][1] | {"id": None, "kind": None} == {
-        "id": None, "kind": None, "matched": 0, "measured": 0, "total": 0, "not_measured": 0}
+    core, food = checks["by_pack"]
+    for key in ("matched", "measured", "total", "not_measured"):
+        assert core[key] + food[key] == checks[key]
+    # Delivery-app hours: nothing recorded yet, so not measured at any place and not counted.
+    assert (food["matched"], food["measured"]) == (0, 0)
+    assert food["total"] == food["not_measured"] > 0
 
 
 def test_before_any_check_up_every_count_is_zero(shop):
@@ -230,7 +233,9 @@ def first_party_rule(seen: list) -> rules.Rule:
 
 def with_first_party(monkeypatch, module) -> None:
     rule = module.FIRSTPARTY_RULES[0]
-    every = rules.RULES + (rule,)
+    # The packs name the Gulf checks too: here they answer nothing, whatever the facts are.
+    quiet = tuple(dataclasses.replace(r, check=lambda ctx: []) for r in gulf.GULF_RULES)
+    every = rules.RULES + quiet + (rule,)
     monkeypatch.setattr(engine, "_firstparty", module)
     monkeypatch.setattr(engine, "FIRSTPARTY_RULES", (rule,))
     monkeypatch.setattr(engine, "ALL_RULES", every)

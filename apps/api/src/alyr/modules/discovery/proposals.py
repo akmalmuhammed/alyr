@@ -24,7 +24,7 @@ import asyncpg
 
 from alyr.core import jobs, team
 from alyr.core.actions import ADMIN, AGENT, ENGINE, OWNER, Caller
-from alyr.modules.discovery import connectors, rules
+from alyr.modules.discovery import connectors, gulf, rules
 from alyr.modules.discovery import facts as facts_module
 from alyr.modules.discovery import proposal_words as pw
 from alyr.modules.discovery import words as w
@@ -1454,7 +1454,9 @@ async def approve_edited(
         channel=channel_of(caller),
     )
     approved = await _approved(conn, caller, new_id, edited=True, retry=False)
-    if update_fact and field_ in ("hours", "phone"):
+    # In a season with hours of its own, a changed value is the season's, never the usual hours.
+    if update_fact and field_ in ("hours", "phone") and not (
+            field_ == "hours" and await gulf.in_season(conn, row["location_id"])):
         await facts_module.write(
             conn, row["location_id"], FACT_KEY[field_], value, source="owner",
             user_id=caller.user_id, name=caller.name or "—",

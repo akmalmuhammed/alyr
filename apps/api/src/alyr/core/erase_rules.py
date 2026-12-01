@@ -102,6 +102,12 @@ RULES: dict[str, Rule] = {
         "discovery_settings", "discovery_sample_state",
     ),
     **_delete(
+        "Discovery's Gulf checks: the opening hours the owner saw on delivery apps and the hours "
+        "they confirmed for a season, with who typed them: the business's own facts, deleted "
+        "with the business",
+        "discovery_app_hours", "discovery_season_hours",
+    ),
+    **_delete(
         "Discovery Phase 3 (spec 068): whether the business is named in the answers of answer "
         "tools to plain public questions about its trade and city: its settings and each "
         "answer with its counting. No customer's data; the answers are third-party text, kept "
@@ -249,6 +255,8 @@ RULES: dict[str, Rule] = {
         "price_items": "ALYR's price list",
         "rate_hits": "counts of requests by a hash of the address; they expire by themselves",
         "schema_migrations": "which migrations ran",
+        "season_dates": "when Ramadan and the Eids start, as ALYR staff recorded them from what "
+        "was published; no business in it",
         "staff_known": "the devices and addresses ALYR's own staff signed in from, as hashes",
         "staff_factors": "ALYR's own staff's authenticator secrets, sealed",
         "staff_recovery_codes": "ALYR's own staff's recovery codes, as keyed hashes",

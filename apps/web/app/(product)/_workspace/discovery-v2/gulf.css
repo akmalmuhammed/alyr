@@ -1,0 +1,31 @@
+/* Set up, the Gulf forms (plan item 1.5). Tokens only; the cards are the Google Maps link's
+   (`.d2s-gm`, screens.css), so the two read as one page. */
+.d2g-group { display: grid; gap: var(--d2-s2); margin-block-start: var(--d2-s5); min-inline-size: 0; }
+.d2g-group > .d2s-gm-list { margin-block-start: 0; }
+.d2g-answer { display: flex; flex-wrap: wrap; gap: var(--d2-s2); align-items: center; min-inline-size: 0; }
+.d2g-hours { font-size: var(--d2-fs-body-sm); line-height: var(--d2-lh-body-sm); color: var(--d2-ink); overflow-wrap: anywhere; }
+.d2g-small { font-size: var(--d2-fs-small); line-height: var(--d2-lh-small); color: var(--d2-ink-2); }
+.d2g-old { color: var(--d2-warn-text); }
+.d2g-err { font-size: var(--d2-fs-small); line-height: var(--d2-lh-small); color: var(--d2-bad); }
+.d2g-apps { display: grid; gap: var(--d2-s3); min-inline-size: 0; }
+.d2g-app { display: grid; gap: var(--d2-s2); min-inline-size: 0; }
+.d2g-app + .d2g-app { padding-block-start: var(--d2-s3); border-block-start: var(--d2-rule) solid var(--d2-hair); }
+.d2g-name { font-size: var(--d2-fs-btn); font-weight: var(--d2-wt-strong); }
+.d2g-place { font-size: var(--d2-fs-body-sm); font-weight: var(--d2-wt-strong); }
+.d2g-form { display: grid; gap: var(--d2-s3); padding: var(--d2-s4); border-radius: var(--d2-r-inner); background: var(--d2-surface); box-shadow: var(--d2-shadow-group); min-inline-size: 0; }
+.d2g-field { display: grid; gap: var(--d2-s1); justify-items: start; }
+.d2g-days { display: grid; gap: var(--d2-s2); margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.d2g-days legend { padding: 0; }
+.d2g-spread { margin-block: var(--d2-s2); }
+.d2g-day { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--d2-s2); align-items: center; min-inline-size: 0; }
+.d2g-check { display: inline-flex; align-items: center; gap: var(--d2-s2); min-block-size: var(--d2-control); font-size: var(--d2-fs-small); }
+.d2g-check input { inline-size: var(--d2-s5); block-size: var(--d2-s5); accent-color: var(--d2-ink); }
+.d2g-in { inline-size: 100%; min-inline-size: 0; block-size: var(--d2-control); padding-inline: var(--d2-s3); border: var(--d2-rule) solid var(--d2-line-strong); border-radius: var(--d2-r-control); background: var(--d2-surface); color: var(--d2-ink); font: inherit; font-size: var(--d2-fs-body); font-variant-numeric: tabular-nums; }
+.d2g-in[aria-invalid="true"] { border-color: var(--d2-bad); }
+.d2g-in:disabled { background: var(--d2-well); color: var(--d2-ink-3); }
+.d2g-date { max-inline-size: 22ch; }
+/* By the room the form has, not the screen: on This week it sits in the card's narrow column. */
+.d2g-days { container-type: inline-size; }
+@container (max-width: 480px) {
+  .d2g-day { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}

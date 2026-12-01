@@ -14,6 +14,7 @@ import { T4 } from "./copy4";
 import { afterFromDraft, dayKeyAt, draftFor, joinNames, keepPolling, stageOf, askAgainAfter, whereOf, type Draft } from "./logic";
 import { PageBrief } from "./PageBrief";
 import { AskTicket, type Busy } from "./AskTicket";
+import { SeasonHours } from "./GulfHours";
 import { SeasonTicket } from "./SeasonTicket";
 import { WaitingFan } from "./WaitingFan";
 import { ReceiptsList } from "./ReceiptsList";
@@ -317,6 +318,7 @@ export function ThisWeek({ lang, view, actions, now, initial, tabs, onCount, own
             onWhy={() => openSheet(current)} error={error} peeks={Math.min(2, rest.length + owner.length)} nextCheckAt={view.nextCheckAt} own={own} />
         ) : front ? (
           <SeasonTicket f={front} lang={lang} index={1} of={view.total} busy={busy !== null} peeks={Math.min(2, behind.length)}
+            hours={actions.markDone ? <SeasonHours lang={lang} onAnswered={() => { setDecided((d) => new Set(d).add(front.id)); showToast({ title: t.toastDone, body: T4[lang].seasonToast, undo: false, undoId: null }); actions.refresh?.(); }} /> : undefined}
             onDone={actions.markDone ? () => void seasonDone(front) : undefined} onSkip={actions.skip ? () => void skip(front) : undefined} />
         ) : (view.state !== "content" || !view.total) && !steps.length ? (
           <div className="d2-empty"><p><Say lang={lang}>{recorded ? T4[lang].recordedNext : t.emptyBody}</Say></p></div>

@@ -36,11 +36,13 @@ from alyr.db import Database
 from alyr.modules.discovery import (
     answer_words,
     connectors,
+    gulf,
     observations,
     packs,
     proposals,
     rules,
     scoring,
+    words_gulf,
 )
 from alyr.modules.discovery import words as _words
 from alyr.modules.discovery.answers import service as answers
@@ -75,12 +77,14 @@ if _firstparty_words is not None:
         if hasattr(_firstparty_words, _table):
             getattr(_words, _table).update(getattr(_firstparty_words, _table))
 
+words_gulf.merge_into(_words)  # the Gulf checks' words (plan 1.5)
+
 FIRSTPARTY_RULES: tuple[rules.Rule, ...] = tuple(
     getattr(_firstparty, "FIRSTPARTY_RULES", ()) if _firstparty is not None else ()
 )
 # Every rule a check-up may run, and the packs that choose among them. `PACKS` is read at call time
 # (`engine.PACKS`), so a new pack handed to `packs.Registry.from_data` runs with no other change.
-ALL_RULES: tuple[rules.Rule, ...] = rules.RULES + FIRSTPARTY_RULES
+ALL_RULES: tuple[rules.Rule, ...] = rules.RULES + FIRSTPARTY_RULES + gulf.GULF_RULES
 RULE_BY_ID: dict[str, rules.Rule] = {r.id: r for r in ALL_RULES}
 PACKS = packs.Registry.from_data(
     packs.PACKS, [r.id for r in ALL_RULES], [r.id for r in FIRSTPARTY_RULES]
@@ -568,6 +572,9 @@ def _checks(
             "state": o.state,
             "pack": owner.get(o.rule_id, "core"),
         }
+        # Why a check could not tell, when the rule says (`words_gulf.WHY`).
+        | ({"why": o.evidence[0].value}
+           if o.state == rules.NOT_MEASURED and o.evidence else {})
         for o in outcomes
     ]
 
@@ -625,7 +632,10 @@ def _evidence(outcome: rules.Outcome, snapshot: Snapshot) -> list[dict]:
 
     def item(e) -> dict:
         google = google_of(e.label) if e.where == "listing" else None
-        if site and e.where == "website":
+        own = gulf.own_evidence(e, snapshot.taken_at)
+        if own is not None:
+            when, source = own
+        elif site and e.where == "website":
             when, source = (site.read_at.isoformat() if site.read_at else seen), "website"
         elif google is not None:
             when, source = (google.read_at.isoformat() if google.read_at else seen), google.source
@@ -717,6 +727,9 @@ async def _save_findings(
             # No page shows that a season's hours are set: the owner's word stands for the seasons
             # it was given for, and a newly due season asks again.
             status = "owner_done"
+        if (before["status"] == "skipped" and rule.id in proposals.SEASONAL_RULES
+                and gulf.season_asks(evidence) - gulf.season_asks(before["evidence"])):
+            status = "open"  # set aside for another season, or before this one was announced
         await conn.execute(
             "update discovery_findings set status = $2, evidence = $3, kind = $4, severity = $5, "
             "last_run_id = $6, last_seen_at = now(), observed = $7, "
