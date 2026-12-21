@@ -216,6 +216,50 @@ def test_only_bookings_switched_on_counts_bookings_and_says_nothing_of_orders():
         got.evidence)
 
 
+
+# Open 18:00 to 02:00 every day: what a café or a restaurant here lists.
+LATE = {d: ("18:00", "02:00") for d in ("sat", "sun", "mon", "tue", "wed", "thu", "fri")}
+
+
+def test_orders_up_to_and_after_midnight_are_inside_hours_that_close_after_midnight():
+    loc = nuqta()
+    evening = activity({d: {19: 2, 23: 1, 0: 1, 1: 1} for d in FRIDAYS})
+    got = single("hours_vs_activity", context(
+        at(loc, lst=listing(hours=LATE)), fp=facts(activity=evening)))
+    assert got.state == PASS
+
+
+def test_orders_between_closing_after_midnight_and_opening_are_outside():
+    loc = nuqta()
+    noon = activity({d: {12: 2, 3: 1, 23: 1} for d in FRIDAYS})
+    got = single("hours_vs_activity", context(
+        at(loc, lst=listing(hours=LATE)), fp=facts(activity=noon)))
+    assert got.state == FAIL
+
+
+def test_the_small_hours_of_a_closed_day_belong_to_the_night_before():
+    loc = nuqta()
+    hours = LATE | {"fri": None}
+    small = activity({d: {0: 2, 1: 1} for d in FRIDAYS})
+    assert single("hours_vs_activity", context(
+        at(loc, lst=listing(hours=hours)), fp=facts(activity=small))).state == PASS
+    day = activity({d: {14: 2} for d in FRIDAYS})
+    assert single("hours_vs_activity", context(
+        at(loc, lst=listing(hours=hours)), fp=facts(activity=day))).state == FAIL
+
+
+@pytest.mark.parametrize(("span", "before", "counts", "outside"), [
+    (("18:00", "02:00"), None, {19: 1, 23: 1}, 0),
+    (("18:00", "02:00"), ("18:00", "02:00"), {0: 1, 1: 1, 2: 1, 17: 1}, 2),
+    (("18:00", "00:00"), ("18:00", "00:00"), {0: 1, 23: 1}, 1),
+    (("18:00", "24:00"), None, {23: 1, 0: 1}, 1),
+    (("00:00", "00:00"), None, {0: 1, 12: 1, 23: 1}, 0),
+    (None, ("18:00", "01:30"), {0: 1, 1: 1, 2: 1}, 1),
+    (("07:00", "22:00"), None, {6: 1, 7: 1, 21: 1, 22: 1}, 2),
+])
+def test_what_counts_as_outside(span, before, counts, outside):
+    assert firstparty._outside(counts, span, before) == outside
+
 # ── own_links_present ─────────────────────────────────────────────────────────────────────
 
 

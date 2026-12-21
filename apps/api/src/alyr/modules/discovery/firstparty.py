@@ -366,15 +366,29 @@ def _minutes(text: str) -> int:
     return int(hour) * 60 + int(minute)
 
 
-def _outside(counts: Mapping[int, int] | None, span: tuple[str, str] | None) -> int | None:
+def _tail(span: tuple[str, str] | None) -> int:
+    """How many minutes of the next day a day's listed hours run into (18:00 to 02:00: 120)."""
+    if span is None:
+        return 0
+    closes = _minutes(span[1])
+    return closes if closes <= _minutes(span[0]) else 0
+
+
+def _outside(counts: Mapping[int, int] | None, span: tuple[str, str] | None,
+             before: tuple[str, str] | None = None) -> int | None:
     """How many fell in an hour that does not touch the listed hours at all (a closed day: all of
-    them). An hour that partly overlaps counts as inside: the rule never fires on a few minutes."""
+    them). An hour that partly overlaps counts as inside: the rule never fires on a few minutes.
+    Hours that close after midnight run to the end of their day and on into the next one, so
+    `before` is what is listed for the day before."""
     if counts is None:
         return None
-    if span is None:
-        return sum(counts.values())
-    opens, closes = _minutes(span[0]), _minutes(span[1])
-    return sum(n for h, n in counts.items() if not (h * 60 < closes and (h + 1) * 60 > opens))
+    tail, opens, closes = _tail(before), 0, 0
+    if span is not None:
+        opens, closes = _minutes(span[0]), _minutes(span[1])
+        if closes <= opens:
+            closes = 24 * 60
+    return sum(n for h, n in counts.items()
+               if not (h * 60 < tail or (h * 60 < closes and (h + 1) * 60 > opens)))
 
 
 def _hours_vs_activity(ctx: Context) -> list[Outcome]:
@@ -407,7 +421,9 @@ def _hours_vs_activity(ctx: Context) -> list[Outcome]:
             span = days.get(weekday)
             if confirmed and confirmed.get(weekday) == span:
                 continue  # the owner confirmed this day as the listing shows it
-            seen = [(d, _outside(d.orders, span), _outside(d.bookings, span)) for d in dated]
+            before = days.get(DAYS[DAYS.index(weekday) - 1])
+            seen = [(d, _outside(d.orders, span, before), _outside(d.bookings, span, before))
+                    for d in dated]
             busy = [s for s in seen if (s[1] or 0) + (s[2] or 0) > 0]
             if len(busy) < NEEDED_DAYS:
                 continue
