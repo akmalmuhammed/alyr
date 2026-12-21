@@ -20,33 +20,63 @@
 .lg-section .lg-clause { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0 .5rem; }
 .lg-c { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
-/* the pricing page: the plan as a table of the two ways to pay */
-.pr-section { max-width: 52rem; }
-.pr-table { width: 100%; margin: 0 0 .875rem; border-collapse: collapse; }
-.pr-table th, .pr-table td { padding: 1rem .75rem; text-align: start; vertical-align: top; border-bottom: 1px solid var(--line); }
-.pr-table th:first-child, .pr-table td:first-child { padding-inline-start: 0; }
-.pr-table th:last-child, .pr-table td:last-child { padding-inline-end: 0; }
-.pr-table thead th { padding-block: .625rem; border-bottom-color: var(--line-strong); font-size: .875rem; font-weight: 600; color: var(--text); }
-.pr-table thead th:first-child { color: var(--text-muted); font-weight: 400; }
-.pr-ch, .pr-cc, .pr-rn, .pr-rd, .pr-amt, .pr-per { display: block; }
-.pr-cc, .pr-per { font-weight: 400; font-size: .8125rem; color: var(--text-muted); }
-.pr-rn { font-weight: 600; line-height: 1.35; }
-.pr-rd { margin-top: .125rem; font-size: .875rem; font-weight: 400; line-height: 1.45; color: var(--text-muted); }
-.pr-amt { font-size: 1.25rem; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
-[lang="ar"] .pr-amt { font-size: 1.1875rem; line-height: 1.5; }
-.pr-table tbody th { width: 46%; }
-.pr-examples tbody th { width: 46%; }
-.pr-examples .pr-amt { font-size: 1.0625rem; font-weight: 500; }
-.pr-confirm { color: var(--text-muted); }
-.pr-h3 { margin: 2rem 0 .25rem; font-size: 1rem; font-weight: 600; }
-/* .co-row's dd is a grid (for a value and its note); here the value is running text, and a
-   product name or an amount inside it must stay in the line, not become a row of its own */
-.pr-facts dd { display: block; font-size: 1rem; font-weight: 400; line-height: 1.6; }
-.pr .pr-section > p:last-child { margin-bottom: 0; }
+/* the pricing page (PricingPage.tsx): no figures; the opening, the plan on a Carbon head with
+   the products under it, what every plan includes, four steps, the refund promise and the
+   questions. Logical properties throughout; the one cut corner is mirrored in Arabic. */
+.prc-head { max-width: 46rem; }
+.prc-title-2 { color: var(--text-muted); }
+.prc-lead { margin-bottom: 1.75rem; }
+.prc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+.prc-note { margin: 0; font-size: .875rem; color: var(--text-muted); }
 
+.prc-plan { --cut: 1.25rem; margin-top: clamp(2.5rem, 5vw, 4rem); border: 1px solid var(--line-strong); background: var(--surface); }
+.prc-plan-top {
+  display: grid; gap: .25rem; padding: clamp(1.25rem, 3vw, 2rem); background: var(--band); color: var(--on-band);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+}
+[dir="rtl"] .prc-plan-top { clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut)); }
+.prc-plan-name { margin: 0; font-family: var(--mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--on-band-quiet); }
+[lang="ar"] .prc-plan-name { font-family: var(--arabic); letter-spacing: 0; text-transform: none; font-size: .8125rem; }
+.prc-plan-price { margin: 0; font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem); font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
+[lang="ar"] .prc-plan-price { letter-spacing: 0; line-height: 1.4; }
+.prc-plan-note { margin: 0; font-size: .9375rem; color: var(--on-band-quiet); }
+.prc-plan-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.prc-col { min-width: 0; padding: clamp(1.25rem, 3vw, 2rem); }
+.prc-col + .prc-col { border-inline-start: 1px solid var(--line); }
+.prc-k { margin: 0 0 .75rem; font-family: var(--mono); font-size: .75rem; font-weight: 400; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+[lang="ar"] .prc-k { font-family: var(--arabic); letter-spacing: 0; text-transform: none; font-size: .8125rem; }
+.prc-items { margin: 0; padding: 0; list-style: none; display: grid; }
+.prc-item { display: grid; gap: .125rem; padding-block: .875rem; border-top: 1px solid var(--line); }
+.prc-item:first-child { border-top: 0; padding-top: 0; }
+.prc-name { display: inline-flex; align-items: center; gap: .375rem; justify-self: start; min-height: 2.75rem; margin-block: -.625rem; font-weight: 600; color: var(--text); }
+a.prc-name:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+.prc-name .ico { width: 1rem; height: 1rem; color: var(--text-muted); }
+.prc-line { font-size: .9375rem; line-height: 1.5; color: var(--text-muted); }
+
+.prc-section { margin-top: clamp(3rem, 6vw, 4.5rem); scroll-margin-top: 6rem; }
+.prc-h2 { margin: 0 0 1.25rem; font-size: clamp(1.375rem, 1.2rem + .6vw, 1.625rem); font-weight: 600; letter-spacing: -.015em; text-wrap: balance; }
+[lang="ar"] .prc-h2 { letter-spacing: 0; }
+.prc-section p { margin: 0 0 1rem; line-height: 1.65; max-width: 44rem; }
+.prc-checks { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 2rem; border-top: 1px solid var(--line); }
+.prc-checks li { display: flex; gap: .75rem; padding-block: .875rem; border-bottom: 1px solid var(--line); line-height: 1.5; }
+.prc-tick { flex: none; width: .375rem; height: .75rem; margin: .3rem .25rem 0; border: solid var(--text); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.prc-steps { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; }
+.prc-steps li { min-width: 0; padding-top: 1rem; border-top: 1px solid var(--line-strong); }
+.prc-n { display: block; margin-bottom: .5rem; font-family: var(--mono); font-size: .75rem; letter-spacing: .08em; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.prc-steps h3 { margin: 0 0 .375rem; font-size: 1.0625rem; font-weight: 600; }
+.prc-steps p { margin: 0; font-size: .9375rem; line-height: 1.55; color: var(--text-muted); }
+.prc-refund { padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid var(--line); border-inline-start: 3px solid var(--text); }
+.prc-refund .prc-h2 { margin-bottom: .75rem; }
+.prc-faq { margin: 0; border-top: 1px solid var(--line); }
+.prc-faq > div { display: grid; grid-template-columns: minmax(14rem, 24rem) minmax(0, 44rem); gap: .375rem 2rem; padding-block: 1rem; border-bottom: 1px solid var(--line); }
+.prc-faq dt { font-weight: 600; line-height: 1.5; }
+.prc-faq dd { margin: 0; line-height: 1.6; color: var(--text-muted); }
+.prc-seller { max-width: 44rem; margin-top: 3rem; font-size: .875rem; line-height: 1.6; color: var(--text-muted); }
+
+@media (max-width: 56rem) {
+  .prc-steps, .prc-checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 40rem) {
-  .pr-table th, .pr-table td { padding-inline: .5rem; }
-  .pr-table tbody th { width: 40%; }
-  .pr-amt { font-size: 1.0625rem; }
-  [lang="ar"] .pr-amt { font-size: 1rem; }
+  .prc-plan-cols, .prc-checks, .prc-steps, .prc-faq > div { grid-template-columns: minmax(0, 1fr); }
+  .prc-col + .prc-col { border-inline-start: 0; border-top: 1px solid var(--line); }
 }

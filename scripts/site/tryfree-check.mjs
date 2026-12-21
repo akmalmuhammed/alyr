@@ -20,7 +20,7 @@
 //      product pages) opens with "Try it free" first and "Book a check-up" beside it as the
 //      outlined twin, and its closing call has the same pair and the line that says what it
 //      costs. "Book a check-up" keeps its one name: the same words as the closing call's
-//      `action`, in the page's language.
+//      `action`, in the page's language. The pricing page's twin is its own "Talk to sales".
 //   4. A page without one (a guide, the company page, the privacy page) keeps its own closing
 //      call, and only the header and the bar carry the button.
 //
@@ -85,7 +85,9 @@ if (mode === "off") {
     const html = readFileSync(path, "utf8");
     const locale = name.startsWith("ar/") || name === "ar.html" ? "ar" : "en";
     const w = words[locale];
-    const action = copy[locale].home.final.action;
+    // The pricing page keeps its own name for the contact ("Talk to sales", D-202).
+    const pricing = /^(ar\/)?pricing\.html$/.test(name);
+    const action = pricing ? copy[locale].pricing.action : copy[locale].home.final.action;
 
     // 2. every link to the sign-up is the address, nothing more
     for (const tag of links(html, (t) => href(t).includes("app.alyr.qa"))) {

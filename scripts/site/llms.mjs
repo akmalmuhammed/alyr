@@ -229,22 +229,19 @@ function legalTwin(locale, key) {
 function pricingTwin(locale) {
   const t = copy[locale];
   const v = t.pricing;
-  const cell = (c) => [c.amount, c.per].filter(has).join(" ");
-  const prices = (row) => `${v.plan.transfer.name} (${v.plan.transfer.currency}): ${cell(row.transfer)} · ${v.plan.card.name} (${v.plan.card.currency}): ${cell(row.card)}`;
+  const item = (i) => `**${flat(i.name)}**: ${flat(i.line)}`;
   const doc = new Doc();
-  header(doc, locale, "pricing", v.title, null);
-  doc.p(v.updated).p(v.lead);
-  doc.h(2, v.plan.title);
-  doc.list(v.plan.rows, (row) => `**${flat(row.name)}** (${flat(row.note)}): ${prices(row)}`);
-  doc.p(v.plan.confirm);
-  doc.h(3, v.examples.title);
-  doc.list(v.examples.rows, (row) => `**${flat(row.name)}**: ${prices(row)}`);
-  doc.h(2, v.terms.title);
-  doc.list(v.terms.rows, (row) => `**${flat(row.name)}**: ${flat(row.value)}`);
-  doc.h(2, v.includes.title).list(v.includes.items).p(v.includes.note);
+  header(doc, locale, "pricing", v.title.join(" "), null);
+  doc.p(v.lead);
+  doc.h(2, v.plan.name).p(`${v.plan.price}. ${v.plan.priceNote}.`);
+  doc.h(3, v.plan.chooseTitle).list(v.plan.choose, item);
+  doc.h(3, v.plan.includedTitle).list(v.plan.included, item);
+  doc.h(2, v.includes.title).list(v.includes.items);
+  doc.h(2, v.steps.title).list(v.steps.items, (s) => `**${flat(s.name)}**: ${flat(s.body)}`);
   doc.h(2, v.refund.title).p(v.refund.body).p(`[${flat(v.refund.link)}](${SITE}${site.PATHS.refund[locale]})`);
-  doc.h(2, v.pay.title).list(v.pay.items, (item) => `**${flat(item.name)}**: ${absolute(item.body)}`).p(v.pay.note);
-  doc.h(2, v.seller.title).p(absolute(v.seller.body));
+  doc.h(2, v.questions.title).list(v.questions.items, (q) => `**${flat(q.q)}** ${flat(q.a)}`);
+  doc.h(2, v.final.title).p(v.final.body);
+  doc.p(absolute(v.seller));
   footer(doc, locale, site.PATHS.pricing[locale]);
   return doc.text();
 }

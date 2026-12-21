@@ -536,7 +536,7 @@ export type Copy = {
   notFound: NotFoundPage;
   skip: string;
   nav: {
-    products: string; business: string; how: string; workspace: string; questions: string; pricing: string;
+    products: string; how: string; questions: string; pricing: string;
     other: string; home: string; menu: string; sections: string; productsMenu: string; company: string; privacy: string;
     terms: string; refund: string;
   };
@@ -620,7 +620,7 @@ const en: Copy = {
     },
     pricing: {
       title: "Pricing · ALYR",
-      description: "What ALYR costs each month: by bank transfer in Qatari riyals or by card in US dollars. Month to month, no setup fee, no commission.",
+      description: "One ALYR plan, shaped around your business: the products you choose, set up with you. Month to month, no setup fee, no commission. Talk to sales for your price.",
     },
     privacy: {
       title: "Privacy policy · ALYR",
@@ -633,9 +633,9 @@ const en: Copy = {
     home: {
       title: "ALYR · The AI solution provider for your business",
       description:
-        "ALYR is the AI solution provider for owner-run businesses in Qatar. We start with a call or a meeting, then set up your orders, bookings, credit accounts and stock with you. From QAR 449 a month.",
+        "ALYR is the AI solution provider for owner-run businesses in Qatar: how customers find you, your orders, bookings, credit accounts and stock, in one workspace set up with you. From QAR 449 a month.",
       descriptionNoOffer:
-        "ALYR is the AI solution provider for owner-run businesses in Qatar. We start with a call or a meeting, then set up your orders, bookings, credit accounts and stock with you.",
+        "ALYR is the AI solution provider for owner-run businesses in Qatar: how customers find you, your orders, bookings, credit accounts and stock, in one workspace set up with you.",
     },
     chat: {
       title: "ALYR Chat · WhatsApp orders and team inbox",
@@ -699,8 +699,6 @@ const en: Copy = {
     privacy: "Privacy",
     terms: "Terms",
     refund: "Refund policy",
-    business: "By business",
-    workspace: "Workspace",
     how: "How we work",
     questions: "Questions",
     pricing: "Pricing",
@@ -899,8 +897,8 @@ const en: Copy = {
     hero: {
       eyebrow: "Technology for owner-run businesses in Qatar",
       title: ["The AI solution provider", "for your business."],
-      lead: "One agentic platform to discover, manage and scale your business.",
-      flip: { before: "One agentic platform to", words: ["discover", "manage", "scale"], after: " your business.", rest: 1 },
+      lead: "One agentic platform to discover, convert, manage and scale.",
+      flip: { before: "One agentic platform to", words: ["discover", "convert", "manage", "scale"], after: ".", rest: 2 },
       action: "Book a check-up",
       more: "See how we work",
       facts: ["A call or a meeting first, in Qatar", "From QAR 449 a month, no commission", "Arabic and English"],
@@ -2972,7 +2970,7 @@ const ar: Copy = {
     },
     pricing: {
       title: "الأسعار · ALYR",
-      description: "كم تكلّف ALYR كل شهر: بالتحويل المصرفي بالريال القطري أو بالبطاقة بالدولار الأمريكي. اشتراك شهري، بلا رسوم تجهيز وبلا عمولة.",
+      description: "خطة واحدة من ALYR تُصمَّم حول نشاطك: المنتجات التي تختارها، نجهّزها معك. اشتراك شهري، بلا رسوم تجهيز وبلا عمولة. تواصل مع المبيعات لمعرفة سعرك.",
     },
     privacy: {
       title: "سياسة الخصوصية · ALYR",
@@ -2985,9 +2983,9 @@ const ar: Copy = {
     home: {
       title: "ALYR · مزوّد حلول الذكاء الاصطناعي لنشاطك",
       description:
-        "ALYR مزوّدة حلول الذكاء الاصطناعي للمنشآت التي يديرها أصحابها في قطر. نبدأ باتصال أو لقاء، ثم نجهّز لنشاطك شاشة واحدة للطلبات والحجوزات والحسابات الآجلة والمخزون. من 449 ر.ق شهرياً.",
+        "ALYR مزوّدة حلول الذكاء الاصطناعي للمنشآت التي يديرها أصحابها في قطر: كيف يجدك العملاء، وطلباتك وحجوزاتك وحساباتك الآجلة ومخزونك، في مساحة عمل واحدة نجهّزها معك. من 449 ر.ق شهرياً.",
       descriptionNoOffer:
-        "ALYR مزوّدة حلول الذكاء الاصطناعي للمنشآت التي يديرها أصحابها في قطر. نبدأ باتصال أو لقاء، ثم نجهّز لنشاطك شاشة واحدة للطلبات والحجوزات والحسابات الآجلة والمخزون.",
+        "ALYR مزوّدة حلول الذكاء الاصطناعي للمنشآت التي يديرها أصحابها في قطر: كيف يجدك العملاء، وطلباتك وحجوزاتك وحساباتك الآجلة ومخزونك، في مساحة عمل واحدة نجهّزها معك.",
     },
     chat: {
       title: "ALYR Chat · طلبات واتساب وصندوق الفريق",
@@ -3051,8 +3049,6 @@ const ar: Copy = {
     privacy: "الخصوصية",
     terms: "الشروط والأحكام",
     refund: "سياسة الاسترداد",
-    business: "حسب نشاطك",
-    workspace: "مساحة العمل",
     how: "كيف نعمل",
     questions: "أسئلة",
     pricing: "الأسعار",
@@ -3251,8 +3247,8 @@ const ar: Copy = {
     hero: {
       eyebrow: "التقنية للأنشطة التي يديرها أصحابها في قطر",
       title: ["مزوّد حلول الذكاء الاصطناعي", "لنشاطك."],
-      lead: "منصة واحدة تعمل بالذكاء الاصطناعي لاستكشاف نشاطك وإدارته وتوسيعه.",
-      flip: { before: "منصة واحدة تعمل بالذكاء الاصطناعي", words: ["لاستكشاف", "لإدارة", "لتوسيع"], after: " نشاطك.", rest: 1 },
+      lead: "منصة واحدة تعمل بالذكاء الاصطناعي لاكتشاف العملاء وكسب الطلبات وإدارة نشاطك وتوسيعه.",
+      flip: { before: "منصة واحدة تعمل بالذكاء الاصطناعي", words: ["للاكتشاف", "للطلبات", "للإدارة", "للتوسّع"], after: ".", rest: 2 },
       action: "احجز فحصاً لنشاطك",
       more: "شاهد طريقة عملنا",
       facts: ["نبدأ باتصال أو لقاء، في قطر", "من 449 ر.ق شهرياً، بلا عمولة", "بالعربية والإنجليزية"],

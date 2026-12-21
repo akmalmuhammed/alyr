@@ -1,5 +1,5 @@
 import { Icon, Logo, Symbol } from "./brand";
-import { ContactAddress, ContactButton, contactLink, ContactPending, TryFreeButton, TryFreeNote } from "./Contact";
+import { ContactAddress, ContactButton, contactLink, ContactPending, TryFreeButton, TryFreeNote, type ContactMessage } from "./Contact";
 import { copy, fill, type Locale } from "./copy";
 import {
   CONTACT_EMAIL, CONTACT_STATE, pageKind, PATHS, PRODUCTS, productPath, SECTORS, sectorPage, TRY_FREE_LIVE, TRY_FREE_URL, WHATSAPP_NUMBER, WORKSPACE_URL,
@@ -65,7 +65,7 @@ export function Shell({
   /** The closing call. Its button, the header's and the phone bar's all say the one action,
    * "Book a check-up" (founder, 24 Oct 2026: one name on every page), from `home.final`
    * unless a page names its own; `short` is the header's on a phone. */
-  cta: { title: string; body: string; action?: string; short?: string };
+  cta: { title: string; body: string; action?: string; short?: string; message?: ContactMessage };
   children: React.ReactNode;
 }) {
   const t = copy[locale];
@@ -73,15 +73,15 @@ export function Shell({
   const home = PATHS.home[locale];
   // On the homepage the section links stay on the page; elsewhere they go back to it.
   const at = (hash: string) => (page === "home" ? hash : `${home}${hash}`);
+  // Products (the menu), how we work, the guides and pricing: the four a visitor looks for
+  // (founder, 21 Dec 2026: no "By business" link; the kinds of business are in the footer).
   const sections = [
-    [at("#stages"), t.nav.business],
-    [at("#how"), t.nav.how],
-    [at("#workspace"), t.nav.workspace],
-    // The pricing page is its own page and always built (ALY-301); the homepage's price section
-    // is behind the offer switch and has no link of its own.
-    [PATHS.pricing[locale], t.nav.pricing],
+    [at("#how"), t.nav.how, false],
+    [PATHS.guides[locale], t.guides.footer, page === "guides"],
+    // The pricing page is its own page and always built (ALY-301).
+    [PATHS.pricing[locale], t.nav.pricing, page === "pricing"],
   ] as const;
-  const contact = contactLink(locale);
+  const contact = contactLink(locale, cta.message);
   const other = page === "not-found" ? PATHS.home[otherLocale] : PATHS[page][otherLocale];
   const name = (key: ProductKey) => t.products.items[key].name;
   const action = cta.action ?? t.home.final.action;
@@ -95,7 +95,7 @@ export function Shell({
   // (scripts/site/has-check.mjs).
   const { kind } = page === "not-found" ? { kind: "plain" as const } : pageKind(page);
   const product = kind === "product";
-  const hero = kind === "home" || kind === "sector" || (product && CONTACT_STATE !== "pending");
+  const hero = kind === "home" || kind === "sector" || page === "pricing" || (product && CONTACT_STATE !== "pending");
   // While "Try it free" is on (site.ts), the pages that have an opening button lead with it and
   // keep "Book a check-up" as the outlined twin: their closing call says both. A guide, the
   // company page and the privacy page keep their own closing call, which is about writing to us;
@@ -104,7 +104,7 @@ export function Shell({
   const closing = both ? { title: t.tryFree.final.title, body: t.tryFree.final.body } : cta;
   // The phone's menu holds "Book a check-up" as a row of its own while the header's button says
   // "Try it free", so the check-up is one tap from every page on a phone.
-  const menuLinks = TRY_FREE_LIVE ? [...sections, [contact, action] as const] : sections;
+  const menuLinks = TRY_FREE_LIVE ? [...sections, [contact, action, false] as const] : sections;
 
   return (
     <>
@@ -120,8 +120,8 @@ export function Shell({
           </a>
           <nav className="top-nav" aria-label={t.nav.sections}>
             <ProductsMenu locale={locale} page={page} />
-            {sections.map(([href, label]) => (
-              <a key={href} href={href}>{label}</a>
+            {sections.map(([href, label, current]) => (
+              <a key={href} href={href} aria-current={current ? "page" : undefined}>{label}</a>
             ))}
           </nav>
           <div className="top-end">
@@ -156,8 +156,8 @@ export function Shell({
                   })}
                 </ul>
                 <span className="tm-rule" aria-hidden="true" />
-                {menuLinks.map(([href, label]) => (
-                  <a key={href} href={href}>{label}</a>
+                {menuLinks.map(([href, label, current]) => (
+                  <a key={href} href={href} aria-current={current ? "page" : undefined}>{label}</a>
                 ))}
                 <a href={other} lang={otherLocale} hrefLang={otherLocale} data-lang>{t.nav.other}</a>
                 <ThemeSwitch locale={locale} place="menu" />
@@ -191,17 +191,17 @@ export function Shell({
                     <>
                       <div className="cta-buttons">
                         <TryFreeButton locale={locale} lean />
-                        <ContactButton locale={locale} variant="line" tone="band" label={action} />
+                        <ContactButton locale={locale} variant="line" tone="band" label={action} message={cta.message} />
                       </div>
                       <TryFreeNote locale={locale} tone="band" />
                     </>
                   ) : (
-                    <ContactButton locale={locale} lean label={action} />
+                    <ContactButton locale={locale} lean label={action} message={cta.message} />
                   )}
                   {CONTACT_STATE === "whatsapp" ? (
                     <p className="cta-draft">
                       <span className="sr-only">{t.contact.draft}: </span>
-                      <span dir="auto">{t.contact.prefill}</span>
+                      <span dir="auto">{cta.message?.prefill ?? t.contact.prefill}</span>
                     </p>
                   ) : (
                     <p className="cta-write">
@@ -270,7 +270,7 @@ export function Shell({
           {TRY_FREE_LIVE ? (
             <TryFreeButton locale={locale} className="bar-btn" cta="try-free-bar" />
           ) : (
-            <ContactButton locale={locale} className="bar-btn" label={action} />
+            <ContactButton locale={locale} className="bar-btn" label={action} message={cta.message} />
           )}
         </div>
       )}

@@ -107,11 +107,8 @@ export const homeStagesEn: HomeStages = {
         key: "discover", n: "01", name: "Discover",
         title: ["Be found.", "Be the one they pick."],
         body: "We check how customers reach you today, then fix what costs you orders.",
-        runs: [],
-        team: [
-          "The check-up, then your Google profile, link in bio and counter QR card, set up.",
-          "The five numbers, recorded as your starting point.",
-        ],
+        runs: ["Discovery: your Google profile and website checked against each other, with what to fix next."],
+        team: ["The check-up with you, then each fix walked through step by step."],
       },
       {
         key: "convert", n: "02", name: "Convert",
@@ -121,7 +118,7 @@ export const homeStagesEn: HomeStages = {
           "ALYR Chat: one inbox. ALYR Shelf: your menu and an order page.",
           "ALYR Bookings: slots, reminders and a booking page.",
         ],
-        team: ["We load your menu and train your counter staff."],
+        team: ["We load your menu and show your team how it works."],
       },
       {
         key: "manage", n: "03", name: "Manage",
@@ -136,9 +133,9 @@ export const homeStagesEn: HomeStages = {
       {
         key: "scale", n: "04", name: "Scale",
         title: ["Grow with proof,", "every month."],
-        body: "Each month we count the five numbers again and agree three things to do next.",
+        body: "Each month we check again, count what changed and agree three things to do next.",
         runs: ["ALYR Agent: this week against the same days last week."],
-        team: ["A monthly review: the five numbers and three actions."],
+        team: ["A monthly review: what changed, and three actions."],
       },
     ],
     discover: {
@@ -203,11 +200,8 @@ export const homeStagesAr: HomeStages = {
         key: "discover", n: "01", name: "الاكتشاف",
         title: ["أن يجدك العملاء.", "وأن تكون خيارهم."],
         body: "نفحص كيف يصل إليك العملاء اليوم، ثم نصلح ما يُضيّع عليك طلبات.",
-        runs: [],
-        team: [
-          "الفحص، ثم نجهّز لك ملف نشاطك في جوجل، والرابط في سيرة حسابك على إنستغرام وتيك توك، وبطاقة QR عند الكاونتر.",
-          "نسجّل لك الأرقام الخمسة نقطة بداية.",
-        ],
+        runs: ["الاكتشاف: ملف نشاطك في جوجل وموقعك الإلكتروني، يُقارَن أحدهما بالآخر، مع ما يجب إصلاحه بعد ذلك."],
+        team: ["الفحص معك، ثم نشرح لك كل إصلاح خطوة بخطوة."],
       },
       {
         key: "convert", n: "02", name: "الطلبات",
@@ -232,9 +226,9 @@ export const homeStagesAr: HomeStages = {
       {
         key: "scale", n: "04", name: "التوسّع",
         title: ["نمِّ نشاطك بالأرقام،", "كل شهر."],
-        body: "كل شهر نحسب الأرقام الخمسة من جديد، ونتفق على ثلاث خطوات تالية.",
+        body: "كل شهر نفحص من جديد، ونحسب ما تغيّر، ونتفق على ثلاث خطوات تالية.",
         runs: ["ALYR Agent: هذا الأسبوع مقابل الأيام نفسها من الأسبوع الماضي."],
-        team: ["مراجعة شهرية: الأرقام الخمسة وثلاث خطوات."],
+        team: ["مراجعة شهرية: ما الذي تغيّر، وثلاث خطوات."],
       },
     ],
     discover: {

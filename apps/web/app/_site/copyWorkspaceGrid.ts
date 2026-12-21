@@ -78,7 +78,7 @@ export const workspaceGridEn: WorkspaceGridCopy = {
     checkup: {
       chip: "The check-up",
       title: "How customers find you and choose you, counted.",
-      line: "Five numbers, recorded as your starting point.",
+      line: "Every check is recorded as your starting point.",
     },
     pages: {
       chip: "Your own pages",
@@ -87,7 +87,7 @@ export const workspaceGridEn: WorkspaceGridCopy = {
     },
     monthly: {
       chip: "The monthly review",
-      title: "Each month, the five numbers again, and three things to do next.",
+      title: "Each month, the check-up again, and three things to do next.",
       line: "We count them with you.",
     },
   },
@@ -148,7 +148,7 @@ export const workspaceGridAr: WorkspaceGridCopy = {
     checkup: {
       chip: "الفحص",
       title: "كيف يجدك العملاء ولماذا يختارونك، بالأرقام.",
-      line: "خمسة أرقام تُسجَّل نقطة بداية لك.",
+      line: "يُسجَّل كل فحص نقطةَ بداية لك.",
     },
     pages: {
       chip: "صفحاتك",
@@ -157,7 +157,7 @@ export const workspaceGridAr: WorkspaceGridCopy = {
     },
     monthly: {
       chip: "المراجعة الشهرية",
-      title: "كل شهر، الأرقام الخمسة من جديد وثلاث خطوات تالية.",
+      title: "كل شهر، الفحص من جديد وثلاث خطوات تالية.",
       line: "نحسبها معك.",
     },
   },

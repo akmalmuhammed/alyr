@@ -82,7 +82,7 @@ export const termsEn: LegalPage = {
       id: "payment",
       title: "Price and payment",
       paras: [
-        { n: "4.1", text: "Prices are on our [pricing page](/pricing): in Qatari riyals when you pay by bank transfer, and in US dollars when you pay by card (our card provider charges in dollars). We can change a price by telling you in writing at least 30 days before; you can stop before the new price applies." },
+        { n: "4.1", text: "Your price is the one we give you in writing before you pay anything: in Qatari riyals when you pay by bank transfer, and in US dollars when you pay by card (our card provider charges in dollars). We can change a price by telling you in writing at least 30 days before; you can stop before the new price applies." },
         { n: "4.2", text: "You pay each month in advance. Card payments are taken by Paddle.com Market Limited, our merchant of record, who charges in US dollars, handles sales tax and sends the receipt. Paddle's buyer terms apply to the card payment: [paddle.com/legal/checkout-buyer-terms](https://www.paddle.com/legal/checkout-buyer-terms). Payment by bank transfer is invoiced by ALYR." },
         { n: "4.3", text: "We never hold, receive or move the money your own customers pay you." },
         { n: "4.4", text: "If a payment is still unpaid 14 days after it was due, we may pause ALYR after at least 7 days' written notice. We charge no interest and no late fee. Pausing never deletes your data." },
@@ -239,7 +239,7 @@ export const termsAr: LegalPage = {
       id: "payment",
       title: "السعر والدفع",
       paras: [
-        { n: "4.1", text: "الأسعار مذكورة في [صفحة الأسعار](/ar/pricing): بالريال القطري عند الدفع بالتحويل المصرفي، وبالدولار الأمريكي عند الدفع بالبطاقة (لأن مزوّد البطاقات لدينا يحصّل المبالغ بالدولار). يجوز لنا تغيير السعر بإشعارك كتابةً قبل 30 يوماً على الأقل، ولك أن تتوقف قبل سريان السعر الجديد." },
+        { n: "4.1", text: "سعرك هو الذي نقدّمه لك كتابةً قبل أن تدفع أي مبلغ: بالريال القطري عند الدفع بالتحويل المصرفي، وبالدولار الأمريكي عند الدفع بالبطاقة (لأن مزوّد البطاقات لدينا يحصّل المبالغ بالدولار). يجوز لنا تغيير السعر بإشعارك كتابةً قبل 30 يوماً على الأقل، ولك أن تتوقف قبل سريان السعر الجديد." },
         { n: "4.2", text: "تدفع كل شهر مقدماً. تُحصَّل مدفوعات البطاقة عبر Paddle.com Market Limited، وهي التاجر المسجَّل (Merchant of Record) لدينا، وتحصّل المبالغ بالدولار الأمريكي، وتتولى ضريبة المبيعات، وترسل لك الإيصال. وتسري شروط المشتري لدى Paddle على الدفع بالبطاقة: [paddle.com/legal/checkout-buyer-terms](https://www.paddle.com/legal/checkout-buyer-terms). أما الدفع بالتحويل المصرفي فتصدر ALYR فاتورته." },
         { n: "4.3", text: "لا نستلم أبداً الأموال التي يدفعها لك عملاؤك، ولا نحتفظ بها، ولا ننقلها." },
         { n: "4.4", text: "إذا بقي مبلغ غير مدفوع بعد 14 يوماً من استحقاقه، جاز لنا إيقاف ALYR مؤقتاً بعد إشعار كتابي مدته 7 أيام على الأقل. لا نفرض فوائد ولا رسوم تأخير. ولا يؤدي الإيقاف المؤقت إلى حذف بياناتك." },

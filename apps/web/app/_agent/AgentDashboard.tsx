@@ -517,9 +517,9 @@ export function AgentDashboard({
                         <L href={card.action.href} className={`ag-btn ${card.primary && !showcase ? "is-volt" : ""}`}>
                           {card.action.label}{!showcase && <Arrow />}
                         </L>
-                      ) : (
+                      ) : card.status ? (
                         <p className="ag-status">{card.status}</p>
-                      )}
+                      ) : null}
                       {card.rows.length > 0 && (
                         <button type="button" className="ag-link-btn" aria-expanded={listOpen === card.key}
                           onClick={() => setListOpen(listOpen === card.key ? null : card.key)}>

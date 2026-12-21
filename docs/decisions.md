@@ -125,6 +125,7 @@ Status: **Accepted** (in force), **Proposed** (waiting for the founder), **Super
 | D-154 | The homepage is trimmed: no film beside the headline (ends D-062), the sub line's word takes turns between discover, manage and scale with its own Pause, and How we work's lead, "What we need from you" and the order flow's tally go | Accepted |
 | D-192 | The owner is told about bookings: a new booking and a customer's cancellation reach the staff numbers marked for them on WhatsApp (inside the 24-hour window; the two templates are written and held, so nothing goes outside it) and each owner by email, with no customer details | Accepted, 21 Nov 2026 |
 | D-193 | The weekly report reaches the owner (linking an owner's or admin's phone and registering a number on purpose switch it on, with switches on the Team screen) and stops when a person leaves the team or becomes an agent; the day stays Sunday until the founder decides | Accepted, 21 Nov 2026 |
+| D-202 | The pricing page shows no figures and leads to "Talk to sales"; the header loses "By business" and "Workspace" (Products, How we work, Guides, Pricing); the homepage drops the score "out of 100", "the five numbers" and the consent caveat | Accepted, 21 Dec 2026 |
 
 ---
 
@@ -3038,3 +3039,22 @@ The "Salon & barber" starting setup began a new owner with five barber services 
 **Rejected.** *Writing the ledger from database triggers:* the meaning of a change (a delivery, a return, a handover) is known to the code, not to the row. *Filling the ledger inside the migration:* the old app still serves while a migration runs, so openings made then could be wrong; sizes join from the running code.
 
 **Revisit when** the production check has stayed clean long enough to switch reads (spec 071).
+
+---
+
+## D-202 · The pricing page shows no figures; "Talk to sales"
+
+**Date** 21 Dec 2026 · **Status** Accepted by the founder ("go ahead and fix all these … do the content like the professional SaaS for pricing, we don't have to mention price, maybe add talk to sales") · Ends the published prices of ALY-301 (31 Oct 2026) · Builds on D-034, D-092, D-153
+
+**Decided.**
+1. **`/pricing` shows no price, currency, payment method or payment provider.** It says what a plan holds (ALYR Chat, ALYR Bookings, ALYR Accounts to choose; ALYR Agent, ALYR Shelf and Discovery with every plan), what every plan includes, four steps, the first-month refund and six questions. Its one action is "Talk to sales" (opening, header, phone bar and closing call), with its own WhatsApp message and email subject.
+2. **The header is Products, How we work, Guides and Pricing.** "By business" (it went to the four stages) and "Workspace" are gone; the kinds of business stay in the footer. "See how we work" goes to How we work.
+3. **The homepage's own words follow what is built:** the line under the headline names the four stages; the Discover sample counts the share of checks that match, not a score out of 100; Discovery is named under Discover; "the five numbers" are gone; "train your counter staff" is "show your team how it works" (no shop visits); the Agent sample on the site drops the "needs their marketing consent, which ALYR does not collect yet" status (the workspace keeps it).
+4. **Terms 4.1** now says the price is the one given in writing before anything is paid, in place of "Prices are on our pricing page".
+
+**Why.** Two currencies, two ways to pay and a provider's legal name in the price table read as unprofessional, and card payment is not live (Paddle sandbox) while bank transfer is on hold. Each business gets a plan and a price in writing anyway.
+
+**Consequence.** Paddle's domain review wanted a visible price (D-074, ALY-301); if card payments go ahead, Paddle may ask for prices again. `scripts/site/allow/banned.json` no longer allows a price on `/pricing`, so the price check now holds every page.
+
+**Revisit when** card payments are switched on, or the founder wants a "from" price shown.
+

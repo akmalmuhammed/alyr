@@ -36,7 +36,11 @@ const honestyFile = join(REPO, ".claude/skills/alyr-design/honesty.md");
 const config = JSON.parse(readFileSync(join(import.meta.dirname, "banned-words.json"), "utf8"));
 const allow = JSON.parse(readFileSync(join(import.meta.dirname, "allow/banned.json"), "utf8"));
 const problems = [];
-const pricePages = allow.pricePages;
+// The pricing page showed figures from 31 Oct to 21 Dec 2026 (ALY-301); the founder took them off
+// on 21 Dec, so "pricePages" is gone from allow/banned.json and every page is held to the rule.
+// The allowance stays possible: an entry brought back is checked as before.
+const pricePages = allow.pricePages ?? null;
+const priceAllow = pricePages ?? { copy: [], files: [], sections: [] };
 const pricePagesUsed = { copy: false, files: new Set(), sections: new Set() };
 
 // ------------------------------------------------------------------ the words
@@ -141,7 +145,7 @@ for (const locale of ["en", "ar"]) {
     const gated = offerOnly(path, parents);
     (gated ? offerStrings : shownStrings).add(text.trim());
     // The pricing page's own words may hold prices (allow/banned.json "pricePages").
-    const priced = pricePages.copy.some((pattern) => matchPath(path, pattern));
+    const priced = priceAllow.copy.some((pattern) => matchPath(path, pattern));
     if (priced) pricePagesUsed.copy = true;
     if (!gated && !priced) {
       for (const re of prices) {
@@ -271,7 +275,7 @@ if (!onlyCopy) {
         .filter((block) => {
           const head = block.split("\n", 1)[0];
           const address = head.match(/^<!-- (\S+) -->$/)?.[1];
-          const section = address && pricePages.sections.find((s) => new URL(address).pathname === s);
+          const section = address && priceAllow.sections.find((s) => new URL(address).pathname === s);
           if (section) pricePagesUsed.sections.add(section);
           return !section;
         })
@@ -284,7 +288,7 @@ if (!onlyCopy) {
       }
     }
     if (offer === "off") {
-      if (pricePages.files.includes(name)) {
+      if (priceAllow.files.includes(name)) {
         pricePagesUsed.files.add(name);
         checkPrices(`out-site/${name}`, text, window, { shapes: false });
       } else {
@@ -323,8 +327,8 @@ function checkPrices(name, text, window, { shapes = true } = {}) {
 
 // The pricing page's allowance must be in use, or it is stale (copy without prices, a build
 // without those files).
-if (!pricePagesUsed.copy) problems.push("allow/banned.json: pricePages.copy matches no copy; remove it");
-if (!onlyCopy && offer === "off") {
+if (pricePages && !pricePagesUsed.copy) problems.push("allow/banned.json: pricePages.copy matches no copy; remove it");
+if (pricePages && !onlyCopy && offer === "off") {
   for (const file of pricePages.files) if (!pricePagesUsed.files.has(file)) problems.push(`allow/banned.json: pricePages.files lists ${file}, which the build does not have`);
   for (const section of pricePages.sections) if (!pricePagesUsed.sections.has(section)) problems.push(`allow/banned.json: pricePages.sections lists ${section}, which llms-full.txt does not hold`);
 }
