@@ -1,24 +1,32 @@
 import { Shell } from "./Shell";
+import { ContactButton } from "./Contact";
 import { copy, type Locale } from "./copy";
-import type { PriceCell } from "./copyPricing";
+import type { PlanItem } from "./copyPricing";
 import { Icon } from "./brand";
 import { linked } from "./Linked";
-import { PATHS } from "./site";
+import { PATHS, productPath } from "./site";
 import { rich } from "./Text";
 import "./legal.css";
 
-// The pricing page (ALY-301): what ALYR costs, in riyals by bank transfer and in US dollars by
-// card, with the terms, the refund policy and the privacy policy linked. Every word and every
-// figure is in copyPricing.ts, which says where each figure comes from. The page does not
-// depend on the homepage's offer switch (site.ts OFFER_LIVE): it is built and published
-// whatever that says, because the founder decided to publish the prices (31 Oct 2026).
+// The pricing page (ALY-301; reworked on the founder's word of 21 Dec 2026): what a plan holds
+// and how it starts, with no figures, leading to "Talk to sales". Every word is in
+// copyPricing.ts. The opening's button is the page's one Volt button, so the header's is its
+// outlined twin (Shell's `data-hero`); the closing call says the same action.
 
-function Price({ cell }: { cell: PriceCell }) {
+function Item({ item, locale }: { item: PlanItem; locale: Locale }) {
+  const name = <bdi>{item.name}</bdi>;
   return (
-    <>
-      <span className="pr-amt">{rich(cell.amount)}</span>
-      {cell.per && <span className="pr-per">{cell.per}</span>}
-    </>
+    <li className="prc-item">
+      {item.page ? (
+        <a className="prc-name" href={productPath(item.page, locale)}>
+          {name}
+          <Icon name="arrow-right" className="ico ico-flip" />
+        </a>
+      ) : (
+        <span className="prc-name">{name}</span>
+      )}
+      <span className="prc-line">{item.line}</span>
+    </li>
   );
 }
 
@@ -26,98 +34,87 @@ export function PricingPage({ locale }: { locale: Locale }) {
   const t = copy[locale];
   const v = t.pricing;
   return (
-    <Shell locale={locale} page="pricing" cta={t.home.final}>
-      <article className="co pv pr" aria-labelledby="pr-title">
+    <Shell
+      locale={locale}
+      page="pricing"
+      cta={{ title: v.final.title, body: v.final.body, action: v.action, short: v.short, message: v.message }}
+    >
+      <article className="co prc" aria-labelledby="prc-title">
         <div className="wrap">
-          <p className="co-eyebrow">{v.eyebrow}</p>
-          <h1 className="co-title" id="pr-title">{v.title}</h1>
-          <p className="pv-updated">{v.updated}</p>
-          <p className="co-lead">{v.lead}</p>
+          <header className="prc-head">
+            <p className="co-eyebrow">{v.eyebrow}</p>
+            <h1 className="co-title prc-title" id="prc-title">
+              <span>{v.title[0]}</span> <span className="prc-title-2">{v.title[1]}</span>
+            </h1>
+            <p className="co-lead prc-lead">{v.lead}</p>
+            <div className="prc-actions" data-hero-cta>
+              <ContactButton locale={locale} label={v.action} message={v.message} />
+              <p className="prc-note">{v.note}</p>
+            </div>
+          </header>
 
-          <section className="pv-section pr-section" id="plan" aria-labelledby="pr-plan">
-            <h2 className="co-h2" id="pr-plan">{v.plan.title}</h2>
-            <table className="pr-table">
-              <caption className="sr-only">{v.plan.caption}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{v.plan.what}</th>
-                  <th scope="col"><span className="pr-ch">{v.plan.transfer.name}</span><span className="pr-cc">{v.plan.transfer.currency}</span></th>
-                  <th scope="col"><span className="pr-ch">{v.plan.card.name}</span><span className="pr-cc">{v.plan.card.currency}</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {v.plan.rows.map((row) => (
-                  <tr key={row.name}>
-                    <th scope="row"><span className="pr-rn">{rich(row.name)}</span><span className="pr-rd">{rich(row.note)}</span></th>
-                    <td><Price cell={row.transfer} /></td>
-                    <td><Price cell={row.card} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="pr-confirm">{v.plan.confirm}</p>
-
-            <h3 className="pr-h3">{v.examples.title}</h3>
-            <table className="pr-table pr-examples">
-              <caption className="sr-only">{v.examples.caption}</caption>
-              <tbody>
-                {v.examples.rows.map((row) => (
-                  <tr key={row.name}>
-                    <th scope="row"><span className="pr-rn">{rich(row.name)}</span></th>
-                    <td><Price cell={row.transfer} /></td>
-                    <td><Price cell={row.card} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <section className="prc-plan" aria-label={v.plan.label}>
+            <div className="prc-plan-top">
+              <p className="prc-plan-name">{v.plan.name}</p>
+              <p className="prc-plan-price">{v.plan.price}</p>
+              <p className="prc-plan-note">{v.plan.priceNote}</p>
+            </div>
+            <div className="prc-plan-cols">
+              <div className="prc-col">
+                <h2 className="prc-k">{v.plan.chooseTitle}</h2>
+                <ul className="prc-items">{v.plan.choose.map((item) => <Item key={item.name} item={item} locale={locale} />)}</ul>
+              </div>
+              <div className="prc-col">
+                <h2 className="prc-k">{v.plan.includedTitle}</h2>
+                <ul className="prc-items">{v.plan.included.map((item) => <Item key={item.name} item={item} locale={locale} />)}</ul>
+              </div>
+            </div>
           </section>
 
-          <section className="pv-section pr-section" id="details" aria-labelledby="pr-details">
-            <h2 className="co-h2" id="pr-details">{v.terms.title}</h2>
-            <dl className="co-rows pr-facts">
-              {v.terms.rows.map((row) => (
-                <div className="co-row" key={row.name}>
-                  <dt>{row.name}</dt>
-                  <dd>{rich(row.value)}</dd>
-                </div>
+          <section className="prc-section" id="includes" aria-labelledby="prc-includes">
+            <h2 className="prc-h2" id="prc-includes">{v.includes.title}</h2>
+            <ul className="prc-checks">
+              {v.includes.items.map((item) => (
+                <li key={item}><span className="prc-tick" aria-hidden="true" /><span>{rich(item)}</span></li>
               ))}
-            </dl>
+            </ul>
           </section>
 
-          <section className="pv-section pr-section" id="includes" aria-labelledby="pr-includes">
-            <h2 className="co-h2" id="pr-includes">{v.includes.title}</h2>
-            <ul>{v.includes.items.map((item) => <li key={item}>{rich(item)}</li>)}</ul>
-            <p>{v.includes.note}</p>
+          <section className="prc-section" id="how" aria-labelledby="prc-how">
+            <h2 className="prc-h2" id="prc-how">{v.steps.title}</h2>
+            <ol className="prc-steps">
+              {v.steps.items.map((step, index) => (
+                <li key={step.name}>
+                  <span className="prc-n" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                  <h3>{step.name}</h3>
+                  <p>{step.body}</p>
+                </li>
+              ))}
+            </ol>
           </section>
 
-          <section className="pv-section pr-section" id="refund" aria-labelledby="pr-refund">
-            <h2 className="co-h2" id="pr-refund">{v.refund.title}</h2>
+          <section className="prc-section prc-refund" id="refund" aria-labelledby="prc-refund">
+            <h2 className="prc-h2" id="prc-refund">{v.refund.title}</h2>
             <p>{v.refund.body}</p>
-            <p>
-              <a className="link pr-link" href={PATHS.refund[locale]}>
-                <span>{v.refund.link}</span>
-                <Icon name="arrow-right" className="ico ico-flip" />
-              </a>
-            </p>
+            <a className="link" href={PATHS.refund[locale]}>
+              <span>{v.refund.link}</span>
+              <Icon name="arrow-right" className="ico ico-flip" />
+            </a>
           </section>
 
-          <section className="pv-section pr-section" id="pay" aria-labelledby="pr-pay">
-            <h2 className="co-h2" id="pr-pay">{v.pay.title}</h2>
-            <dl className="co-rows pr-facts">
-              {v.pay.items.map((item) => (
-                <div className="co-row" key={item.name}>
-                  <dt>{item.name}</dt>
-                  <dd>{linked(item.body)}</dd>
+          <section className="prc-section" id="questions" aria-labelledby="prc-questions">
+            <h2 className="prc-h2" id="prc-questions">{v.questions.title}</h2>
+            <dl className="prc-faq">
+              {v.questions.items.map((item) => (
+                <div key={item.q}>
+                  <dt>{item.q}</dt>
+                  <dd>{rich(item.a)}</dd>
                 </div>
               ))}
             </dl>
-            <p>{v.pay.note}</p>
           </section>
 
-          <section className="pv-section pr-section" id="seller" aria-labelledby="pr-seller">
-            <h2 className="co-h2" id="pr-seller">{v.seller.title}</h2>
-            <p>{linked(v.seller.body)}</p>
-          </section>
+          <p className="prc-seller pv-section">{linked(v.seller)}</p>
         </div>
       </article>
     </Shell>

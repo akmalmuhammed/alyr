@@ -82,7 +82,7 @@ function Hero({ locale }: { locale: Locale }) {
           </div>
           <div className={TRY_FREE_LIVE ? "hero-actions is-pair" : "hero-actions"} data-hero-cta>
             <Actions locale={locale} lean label={hero.action} />
-            <a className="link hero-more" href="#stages">{hero.more}</a>
+            <a className="link hero-more" href="#how">{hero.more}</a>
           </div>
           {TRY_FREE_LIVE && <TryFreeNote locale={locale} className="hero-note" />}
         </div>

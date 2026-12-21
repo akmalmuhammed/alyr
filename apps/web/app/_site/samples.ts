@@ -29,10 +29,15 @@ const noRule = <T extends { rule: string }>(part: T): T => {
   delete copy.rule;
   return copy as T;
 };
+/** A card that only says what ALYR cannot do yet (the quiet regulars: writing to them needs
+ * their marketing consent) keeps its line on the site, without that status (founder, 21 Dec
+ * 2026: no caveats about ALYR's own gaps on the public pages). The workspace keeps it. */
+const noGap = <T extends { key: string; status: string | null }>(card: T): T =>
+  card.key === "quiet_regulars" ? { ...card, status: null } : card;
 const site = (view: AgentView): AgentView => ({
   ...view,
   needs: { ...view.needs, items: view.needs.items.map(noRule) },
-  suggestions: view.suggestions.map(noRule),
+  suggestions: view.suggestions.map(noRule).map(noGap),
 });
 
 export const SAMPLES: Record<Locale, Record<SampleKey, AgentView>> = {

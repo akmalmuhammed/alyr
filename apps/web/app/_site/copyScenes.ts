@@ -63,11 +63,11 @@ export type StageScenesCopy = {
 export const stageScenesEn: StageScenesCopy = {
   score: {
     label:
-      "A sample check-up of Qirfa Bakery, a fictional business. The score starts at 58 out of 100 across four parts: Google listing 44, website 70, WhatsApp 62 and reviews 56. The owner marks one fix as done, the check-up runs again, and the score shows 71: Google listing 74 and website 92.",
+      "A sample check-up of Qirfa Bakery, a fictional business. 58% of its checks match at first, across four parts: Google listing 44%, website 70%, WhatsApp 62% and reviews 56%. The owner marks one fix as done, the check-up runs again, and 71% match: Google listing 74% and website 92%.",
     shop: "Qirfa Bakery",
     title: "Check-up",
-    outOf: "out of 100",
-    change: "+13 since the last check-up",
+    outOf: "% match",
+    change: "Up from 58% at the last check-up",
     parts: [
       { name: "Google listing", from: 44, to: 74 },
       { name: "Website", from: 70, to: 92 },
@@ -78,10 +78,10 @@ export const stageScenesEn: StageScenesCopy = {
     finding: "Friday opening hours differ",
     why: "Why · Google says it closes at 4 pm, the website says 10 pm.",
     did: "I did this",
-    run: "Run check-up",
+    run: "Check again",
     doneTitle: "Friday opening hours now match",
     doneNote: "Checked again on both pages.",
-    foot: "The score counts only what the check-up could measure.",
+    foot: "Only what the check-up could measure is counted.",
     total: { from: 58, to: 71 },
   },
   chat: {
@@ -127,11 +127,11 @@ export const stageScenesEn: StageScenesCopy = {
 export const stageScenesAr: StageScenesCopy = {
   score: {
     label:
-      "مثال على فحص لمخبز قرفة، وهو نشاط غير حقيقي. تبدأ النتيجة عند 58 من 100 موزّعة على أربعة أجزاء: ملف جوجل 44، الموقع الإلكتروني 70، واتساب 62، التقييمات 56. يضع المالك علامة «تم» على إصلاح واحد، ويُعاد الفحص، فتصبح النتيجة 71: صفحة جوجل 74 والموقع 92.",
+      "مثال على فحص لمخبز قرفة، وهو نشاط غير حقيقي. تتطابق 58% من فحوصاته في البداية، موزّعة على أربعة أجزاء: ملف جوجل 44%، الموقع الإلكتروني 70%، واتساب 62%، التقييمات 56%. يضع المالك علامة «تم» على إصلاح واحد، ويُعاد الفحص، فتتطابق 71%: ملف جوجل 74% والموقع 92%.",
     shop: "مخبز قرفة",
     title: "الفحص",
-    outOf: "من 100",
-    change: "ارتفعت 13 نقطة منذ الفحص السابق",
+    outOf: "% متطابقة",
+    change: "ارتفعت من 58% في الفحص السابق",
     parts: [
       { name: "ملف جوجل", from: 44, to: 74 },
       { name: "الموقع الإلكتروني", from: 70, to: 92 },
@@ -142,10 +142,10 @@ export const stageScenesAr: StageScenesCopy = {
     finding: "ساعات العمل يوم الجمعة مختلفة",
     why: "السبب · تذكر جوجل أن الإغلاق الساعة 4 م، ويذكر الموقع الإلكتروني الساعة 10 م.",
     did: "تم",
-    run: "افحص الآن",
+    run: "افحص مرة أخرى",
     doneTitle: "ساعات العمل يوم الجمعة متطابقة الآن",
     doneNote: "أُعيد الفحص على الصفحتين.",
-    foot: "لا تشمل النتيجة إلا ما استطاع الفحص قياسه.",
+    foot: "لا يُحتسب إلا ما استطاع الفحص قياسه.",
     total: { from: 58, to: 71 },
   },
   chat: {
