@@ -110,10 +110,10 @@ def test_no_first_party_rule_gives_a_fingerprint_twice_in_one_run():
     once for the business), with one place or two, and with every season due at once."""
     from datetime import date
 
-    from firstparty_support import CLOSED_FRIDAY, context, facts
+    from firstparty_support import CLOSED_FRIDAY, REAL_SEASONS, context, facts
     from test_discovery_firstparty import at, nuqta
 
-    every = tuple(firstparty.Season(s.key, date(2026, 12, 1), 30) for s in firstparty.SEASONS)
+    every = tuple(firstparty.Season(s.key, date(2026, 12, 1), 30) for s in REAL_SEASONS)
     for places in ((nuqta(),), (nuqta(), nuqta())):
         ctx = context(*(at(p) for p in places),
                       fp=facts(today=date(2026, 11, 30), seasons=every))

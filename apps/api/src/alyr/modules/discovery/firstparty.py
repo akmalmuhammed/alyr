@@ -34,7 +34,8 @@ from zoneinfo import ZoneInfo
 import asyncpg
 
 from alyr.core.normalise import has_arabic, western_digits
-from alyr.modules.discovery import normalize
+from alyr.modules.discovery import gulf, normalize
+from alyr.modules.discovery import seasons as season_dates
 from alyr.modules.discovery.connectors.base import DAYS, Hours, hours_from_json
 from alyr.modules.discovery.rules import (
     FAIL,
@@ -44,9 +45,11 @@ from alyr.modules.discovery.rules import (
     Evidence,
     Outcome,
     Rule,
+    fingerprint,
     hours_text,
     open_days,
 )
+from alyr.modules.discovery.seasons import Season
 
 WEEKS = 4  # how far back activity is counted
 NEEDED_DAYS = 3  # of those 4 same weekdays, how many must show activity outside the hours
@@ -84,54 +87,10 @@ class OwnLinks:
     whatsapp: str | None
 
 
-@dataclass(frozen=True)
-class Season:
-    """A date the shop's hours often change around. `expected` is the first day as published in
-    advance (an astronomical calendar for the Hijri ones); ALYR staff set `announced` (the day the
-    official date was announced) and `confirmed` (the official first day) when it is announced.
-
-    `lead_days`: ask this many days before the expected day; `None`: ask only on announcement.
-    `fixed`: the date does not move (National Day)."""
-
-    key: str
-    expected: date
-    lead_days: int | None
-    fixed: bool = False
-    announced: date | None = None
-    confirmed: date | None = None
-
-    @property
-    def start(self) -> date:
-        return self.confirmed or self.expected
-
-    def due(self, today: date) -> bool:
-        before = (self.lead_days is not None
-                  and self.expected - timedelta(days=self.lead_days) <= today <= self.expected)
-        on_announcement = self.announced is not None and self.announced <= today <= self.start
-        return before or on_announcement
-
-    def state(self) -> str:
-        if self.fixed:
-            return "fixed"
-        return "announced" if self.announced is not None else "expected"
-
-
-# ALYR's calendar (DECISIONS #14): Ramadan four weeks before its expected start and again when it is
-# announced; Eid only when announced; National Day (18 December) three weeks before. ALYR never
-# guesses a date: these are the dates published in advance, and staff correct a row (set
-# `announced` and `confirmed`) when the official date is announced. Expected Hijri dates are the
-# Umm al-Qura calendar's, which the Qatar Calendar House's estimate for 1448 matches (checked
-# 26 Nov 2026): 1 Ramadan 1448 on 8 Feb 2027, Eid al-Fitr on 9 Mar 2027, Eid al-Adha on
-# 16 May 2027.
-# TODO(B|D): a place to keep corrections without a release (the owner's own correction, staff's
-# announced dates), from the reserved migrations; until then a correction is a change to this table.
-SEASONS: tuple[Season, ...] = (
-    Season("national_day", date(2026, 12, 18), 21, fixed=True),
-    Season("ramadan", date(2027, 2, 8), 28),
-    Season("eid_al_fitr", date(2027, 3, 9), None),
-    Season("eid_al_adha", date(2027, 5, 16), None),
-    Season("national_day", date(2027, 12, 18), 21, fixed=True),
-)
+# ALYR's calendar (DECISIONS #14) holds no computed date: Ramadan and the two Eids are what ALYR
+# staff recorded (`season_dates`, `seasons.py`), National Day is fixed. None: this year's and the
+# next's National Day, from the day of the run. A test may put seasons of its own here.
+SEASONS: tuple[Season, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -157,6 +116,10 @@ class FirstPartyFacts:
     # place id -> the WhatsApp number a person confirmed for that place (a branch may answer on its
     # own number). The business's `whatsapp` stands for a place only when it is the only place.
     place_whatsapp: Mapping[UUID, str] = field(default_factory=dict)
+    # place id -> what the owner recorded about each delivery app, and what they confirmed for each
+    # season (`gulf.py`).
+    app_hours: Mapping[UUID, tuple] = field(default_factory=dict)
+    season_sets: Mapping[UUID, tuple] = field(default_factory=dict)
 
     def whatsapp_of(self, location, places: int) -> str | None:
         """The number a place's WhatsApp links should point to: the one confirmed for it, else the
@@ -286,7 +249,10 @@ async def first_party_facts(
     }
     return FirstPartyFacts(
         tenant_id, tz, today, min(firsts) if firsts else None, activity, links, whatsapp, source,
-        shop["name"] or "", shop["name_ar"] or "", hours, SEASONS, per_place,
+        shop["name"] or "", shop["name_ar"] or "", hours,
+        (season_dates.national_days(today) if SEASONS is None else SEASONS)
+        + await season_dates.recorded(conn),
+        per_place, await gulf.app_hours(conn), await gulf.season_sets(conn),
     )
 
 
@@ -396,7 +362,11 @@ def _hours_vs_activity(ctx: Context) -> list[Outcome]:
         sources.append(("website", web.hours))
     if not sources:
         return [Outcome(rule_id, loc.id, NOT_MEASURED)]
-    confirmed = open_days(fp.confirmed_hours.get(loc.id))
+    # The hours in force: in Ramadan the ones confirmed for it (`gulf.py`).
+    force = gulf.place_in_force(fp, loc.id, fp.today, special=False)
+    if not force.known:
+        return [Outcome(rule_id, loc.id, NOT_MEASURED)]
+    confirmed = open_days(force.hours)
     evidence: list[Evidence] = []
     for where, hours in sources:
         days = open_days(hours)
@@ -424,9 +394,9 @@ def _hours_vs_activity(ctx: Context) -> list[Outcome]:
         return [Outcome(rule_id, loc.id, PASS)]
     # The value of a change comes only from hours a person confirmed; without them, the finding is
     # the question.
-    hours = fp.confirmed_hours.get(loc.id)
     evidence.append(Evidence(
-        "fp_confirmed_hours", hours_text(hours) if confirmed else "~fp_not_confirmed", "business"))
+        "fp_confirmed_hours", hours_text(force.hours) if confirmed else "~fp_not_confirmed",
+        "business"))
     return [Outcome(rule_id, loc.id, FAIL, tuple(evidence))]
 
 
@@ -634,17 +604,23 @@ def _season_due(ctx: Context) -> list[Outcome]:
     if fp is None:
         return [Outcome(rule_id, None, NOT_MEASURED)]
     today = fp.today
-    # ALYR never guesses a date: with nothing ahead in the calendar, it cannot tell.
-    if not any(s.start >= today for s in fp.seasons):
-        return [Outcome(rule_id, None, NOT_MEASURED)]
-    due = [s for s in fp.seasons if s.due(today)]
-    if not due:
+    places = [loc.id for loc in ctx.locations]
+    asked = [season for season in fp.seasons
+             if season.due(today) and not gulf.answered(season, places, fp.season_sets)]
+    if asked:
+        return [Outcome(rule_id, None, FAIL, tuple(
+            Evidence("fp_season", f"~fp_season:{s.key}:{s.start.isoformat()}:{s.state()}",
+                     "alyr_calendar")
+            for s in asked
+        ))]
+    # ALYR never guesses a date: with no date on record for a season, it cannot tell that none is
+    # close. An ask that was open is closed all the same: its own day passed, or it was answered.
+    ahead = {s.key for s in fp.seasons if s.start >= today}
+    before = ctx.previous.get(fingerprint(rule_id, None))
+    open_before = before is not None and before.status in ("open", "owner_done")
+    if set(season_dates.KEYS) <= ahead or open_before:
         return [Outcome(rule_id, None, PASS)]
-    return [Outcome(rule_id, None, FAIL, tuple(
-        Evidence("fp_season", f"~fp_season:{s.key}:{s.start.isoformat()}:{s.state()}",
-                 "alyr_calendar")
-        for s in due
-    ))]
+    return [Outcome(rule_id, None, NOT_MEASURED)]
 
 
 # Kinds are the owner's, and none of these makes a proposal: `hours_vs_activity` asks the owner to

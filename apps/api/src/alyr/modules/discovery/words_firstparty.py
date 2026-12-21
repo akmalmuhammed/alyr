@@ -15,6 +15,7 @@ from datetime import date
 
 from alyr.core.words import ORDERS, Noun, counted
 from alyr.modules.agent.words import DAY_PLURAL, DAY_SHORT, MONTHS
+from alyr.modules.discovery import words_gulf
 
 BOOKINGS: Noun = (("booking", "bookings"), ("حجز واحد", "حجزان", "حجوزات", "حجزاً"))
 
@@ -274,8 +275,8 @@ PASSES: dict[str, tuple[str, str]] = {
         "الاسم على صفحتك في Google بلغة واحدة.",
     ),
     "season_due": (
-        "By ALYR's calendar, no Ramadan, Eid or National Day is close.",
-        "حسب تقويم ALYR، لا يقترب رمضان أو العيد أو اليوم الوطني.",
+        "By ALYR's calendar, no season is close that still needs your hours.",
+        "حسب تقويم ALYR، لا يقترب موسم ما زال ينتظر ساعاتك.",
     ),
 }
 # A difference with no evidence left to quote (an older check-up): the rule's own words.
@@ -383,7 +384,7 @@ def value_text(value: str, lang: str) -> str | None:
         key, iso, state = value[len("~fp_season:"):].split(":")
         return _pick(SEASON_WHEN[state], lang).format(
             name=_pick(SEASON_NAMES[key], lang), day=_day(iso, lang))
-    return None
+    return words_gulf.value_text(value, lang)
 
 
 def rule_text(rule_id: str, field: str, lang: str) -> str:

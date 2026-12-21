@@ -999,7 +999,7 @@ async def list_facts(conn: asyncpg.Connection, caller: Caller, args: dict) -> di
     if wanted is not None and not scope.covers(wanted):
         raise DiscoveryError("not_found", 404)
     places = [wanted] if wanted else None if scope.everywhere else list(scope.places)
-    found = await facts_module.load(conn, places)
+    found = await facts_module.load(conn, places, as_typed=True)
     order = {r["id"]: r["position"] for r in await conn.fetch(
         "select id, position from discovery_locations")}
     keys = {k: i for i, k in enumerate(facts_module.KEYS)}
@@ -1034,7 +1034,7 @@ async def set_fact(conn: asyncpg.Connection, caller: Caller, args: dict) -> dict
             conn, findings, kind=kind, writes=writes, now=datetime.now(UTC),
             who=proposals.Who.of(caller), run_cap=10**6, scope=scope,
         )
-    fact = (await facts_module.load(conn, [place["id"]]))[(place["id"], key)]
+    fact = (await facts_module.load(conn, [place["id"]], as_typed=True))[(place["id"], key)]
     return facts_module.view(fact)
 
 
@@ -1329,3 +1329,6 @@ _core_actions.REGISTRY["discovery.checks"] = _dc.replace(
     _core_actions.REGISTRY["discovery.checks"],
     run=_with_sentences(_core_actions.REGISTRY["discovery.checks"].run),
 )
+
+# Discovery 2.0, the Gulf checks (agent L): after the wrap above, which theirs wraps again.
+from alyr.modules.discovery import gulf_actions  # noqa: E402,F401

@@ -22,7 +22,7 @@ import asyncpg
 
 from alyr.core.actions import module_on
 from alyr.db import Database
-from alyr.modules.discovery import KEY, apply, engine, proposals, retention
+from alyr.modules.discovery import KEY, apply, engine, gulf_actions, proposals, retention
 from alyr.modules.discovery.errors import DiscoveryError
 from alyr.modules.items import clock as shop_clock
 
@@ -71,6 +71,7 @@ async def sweep_shop(
         await proposals.promote(conn, now)  # an expired ask makes room for the next
         done["requeued"] = await apply.requeue_lost(conn, now)
         done["scheduled"] = await schedule_if_due(conn, now)
+        await gulf_actions.refresh_season_ask(conn, now)  # an announcement, within the hour
     # The life of each applied change: under review, live (the check about 20 hours after it was
     # applied), not accepted or changed back. Short transactions of its own; it sends nothing (the
     # one result of an ask goes out with the asks, below).

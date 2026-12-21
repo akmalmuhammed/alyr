@@ -58,6 +58,7 @@ from alyr.routes import admin_discovery as admin_discovery_routes
 from alyr.routes import admin_factor as admin_factor_routes
 from alyr.routes import admin_history as admin_history_routes
 from alyr.routes import admin_media as admin_media_routes
+from alyr.routes import admin_seasons as admin_season_routes
 from alyr.routes import admin_templates as admin_template_routes
 from alyr.routes import admin_whatsapp as admin_whatsapp_routes
 from alyr.routes import agent as agent_routes
@@ -72,6 +73,7 @@ from alyr.routes import custom_fields as custom_field_routes
 from alyr.routes import delivery as delivery_routes
 from alyr.routes import discounts as discount_routes
 from alyr.routes import discovery as discovery_routes
+from alyr.routes import discovery_gulf as discovery_gulf_routes
 from alyr.routes import (
     document_page,
     inbox,
@@ -403,6 +405,9 @@ def create_app() -> FastAPI:
     app.include_router(
         discovery_routes.router, dependencies=[Depends(discovery_routes.module_on)]
     )
+    app.include_router(
+        discovery_gulf_routes.router, dependencies=[Depends(discovery_routes.module_on)]
+    )
     # Connected mode (ALY-142): the machine's door (it answers to an API key, never a session,
     # and checks the shop has Documents on itself) and the person's setup of it.
     app.include_router(connect_routes.router)
@@ -439,6 +444,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_media_routes.router)
     app.include_router(admin_template_routes.router)
     app.include_router(admin_discovery_routes.router)
+    app.include_router(admin_season_routes.router)
     app.include_router(admin_whatsapp_routes.router)
     app.include_router(media_routes.router)
     app.include_router(media_routes.public)

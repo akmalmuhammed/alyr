@@ -13,7 +13,7 @@ from uuid import uuid4
 
 import pytest
 
-from alyr.modules.discovery import firstparty, rules, scoring
+from alyr.modules.discovery import firstparty, rules, scoring, seasons
 from alyr.modules.discovery import words as words_module
 from alyr.modules.discovery import words_firstparty as fw
 from alyr.modules.discovery.connectors import Listing, Location, Website
@@ -24,6 +24,7 @@ from firstparty_support import (
     FRIDAYS,
     ORDER,
     REAL_HOURS,
+    REAL_SEASONS,
     TODAY,
     WA_LINK,
     WHATSAPP,
@@ -463,13 +464,12 @@ def season_on(day: date, **more) -> rules.Outcome:
     return single("season_due", context(at(loc), fp=facts(today=day, **more)))
 
 
-def test_the_calendar_holds_the_expected_dates_and_national_day_every_year():
-    seasons = {(s.key, s.expected) for s in firstparty.SEASONS}
-    assert ("national_day", date(2026, 12, 18)) in seasons
-    assert ("national_day", date(2027, 12, 18)) in seasons
-    assert ("ramadan", date(2027, 2, 8)) in seasons  # 1 Ramadan 1448, Umm al-Qura
-    for season in firstparty.SEASONS:
-        assert season.key in fw.SEASON_NAMES
+def test_the_code_holds_national_day_every_year_and_no_other_date():
+    """No Hijri date is in the code any more: those are recorded by ALYR staff (`seasons.py`,
+    test_discovery_gulf.py). National Day is the one date that does not move."""
+    found = {(s.key, s.expected) for s in seasons.national_days(date(2026, 11, 26))}
+    assert found == {("national_day", date(2026, 12, 18)), ("national_day", date(2027, 12, 18))}
+    assert set(seasons.KEYS) == set(fw.SEASON_NAMES)
 
 
 def test_national_day_is_due_three_weeks_before_and_until_the_day():
@@ -480,6 +480,8 @@ def test_national_day_is_due_three_weeks_before_and_until_the_day():
         rules.Evidence("fp_season", "~fp_season:national_day:2026-12-18:fixed", "alyr_calendar"),)
     assert season_on(date(2026, 12, 18)).state == FAIL
     assert season_on(date(2026, 12, 19)).state == PASS
+    # with no date on record for the others, nobody can say that no season is close
+    assert season_on(date(2026, 12, 19), seasons=seasons.national_days(TODAY)).state == NM
 
 
 def test_ramadan_is_due_four_weeks_before_the_expected_start():
@@ -490,12 +492,13 @@ def test_ramadan_is_due_four_weeks_before_the_expected_start():
 
 
 def test_eid_is_due_only_once_it_is_announced_and_then_shows_the_announced_day():
-    assert season_on(date(2027, 3, 8)).state == PASS
+    # Not asked; and with Ramadan 1449 not on record, it cannot say that no season is close.
+    assert season_on(date(2027, 3, 8)).state == NM
     announced = tuple(
         firstparty.Season(s.key, s.expected, s.lead_days, s.fixed, date(2027, 3, 8),
                           date(2027, 3, 10))
         if s.key == "eid_al_fitr" else s
-        for s in firstparty.SEASONS
+        for s in REAL_SEASONS
     )
     got = season_on(date(2027, 3, 8), seasons=announced)
     assert got.state == FAIL
@@ -507,12 +510,12 @@ def test_an_announced_ramadan_is_asked_again_up_to_its_announced_start():
         firstparty.Season(s.key, s.expected, s.lead_days, s.fixed, date(2027, 2, 7),
                           date(2027, 2, 9))
         if s.key == "ramadan" else s
-        for s in firstparty.SEASONS
+        for s in REAL_SEASONS
     )
     got = season_on(date(2027, 2, 9), seasons=announced)
     assert got.state == FAIL
     assert got.evidence[0].value == "~fp_season:ramadan:2027-02-09:announced"
-    assert season_on(date(2027, 2, 10), seasons=announced).state == PASS
+    assert season_on(date(2027, 2, 10), seasons=announced).state == NM  # its ask is over
 
 
 def test_alyr_never_guesses_a_date_the_calendar_does_not_hold():

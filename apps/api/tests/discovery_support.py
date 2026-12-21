@@ -25,7 +25,10 @@ NOW = datetime(2026, 11, 7, 12, 0, tzinfo=UTC)
 # counts of every check-up test would depend on the day the suite runs. A shop made here sees one
 # season far ahead (`season_due` passes); the calendar itself is tested in
 # test_discovery_firstparty.py, and a test that wants a season due puts one there.
-FAR_SEASONS = (firstparty.Season("national_day", date(2099, 12, 18), 21, fixed=True),)
+FAR_SEASONS = tuple(
+    firstparty.Season(key, date(2099, 12, 18), lead, fixed=key == "national_day", year=2099)
+    for key, lead in (("national_day", 21), ("ramadan", 28), ("eid_al_fitr", None),
+                      ("eid_al_adha", None)))
 WA = "https://wa.me/97455550150"
 
 

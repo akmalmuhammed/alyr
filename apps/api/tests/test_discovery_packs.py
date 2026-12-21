@@ -12,14 +12,16 @@ import pytest
 from alyr import presets, shop_templates
 from alyr.demo import build as demo_build
 from alyr.modules.agent import view as agent_view
-from alyr.modules.discovery import engine, packs, rules
+from alyr.modules.discovery import engine, gulf, packs, rules
 from alyr.modules.discovery.packs import data
 from alyr.modules.items import columns
 from test_discovery_words import ARABIC, BANNED
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "packs" / "mobile_services.json"
 FAMILIES = ("food", "appointments", "home_services", "retail", "stays_schools", "online_only")
-RULE_IDS = [r.id for r in rules.RULES]
+# The twelve and the Gulf checks, which the packs name (`season_hours` the core, `app_hours` two
+# families).
+RULE_IDS = [r.id for r in rules.RULES + gulf.GULF_RULES]
 
 
 def registry(*more: dict, first_party=(), business_types=None) -> packs.Registry:
@@ -39,7 +41,11 @@ def test_there_is_one_core_six_families_and_two_overlays_in_the_order_the_picker
 
 
 def test_the_core_holds_every_rule_and_every_first_party_rule():
-    assert engine.PACKS.select(None).rule_ids == tuple(r.id for r in engine.ALL_RULES)
+    assert engine.PACKS.select(None).rule_ids == tuple(
+        r.id for r in engine.ALL_RULES if r.id != "app_hours")  # only the families that deliver
+    for family in FAMILIES:
+        assert ("app_hours" in engine.PACKS.select(family).rule_ids) is (
+            family in ("food", "retail")), family
     with_first_party = registry(first_party=("fp_hours_vs_orders",))
     assert with_first_party.select(None).rule_ids[-1] == "fp_hours_vs_orders"
     assert with_first_party.select("food", "bakery").owner["fp_hours_vs_orders"] == "core"
@@ -181,5 +187,5 @@ def test_a_new_vertical_is_one_more_piece_of_data():
     assert chosen.key == "mobile_services/mobile_barber"
     assert [p.id for p in chosen.packs] == ["core", "mobile_services"]
     assert "website_location_missing" not in chosen.rule_ids
-    assert set(chosen.rule_ids) == set(RULE_IDS) - {"website_location_missing"}
+    assert set(chosen.rule_ids) == set(RULE_IDS) - {"website_location_missing", "app_hours"}
     assert reg.expand(reg.by_id["mobile_services"]) == ("hours_missing", "whatsapp_link_missing")

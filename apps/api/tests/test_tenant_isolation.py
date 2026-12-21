@@ -56,6 +56,9 @@ GLOBAL_TABLES = {
     # answer tool said, shared by every business of a trade and city. No business's data; a
     # business's own count is in discovery_answers. Forced row-level security: read and add only.
     "answer_pool_runs", "answer_pool",
+    # When Ramadan and the Eids start, as ALYR staff recorded it (0176): every shop may read it,
+    # only the back office adds to it, nobody changes a row. Forced row-level security.
+    "season_dates",
 }
 
 

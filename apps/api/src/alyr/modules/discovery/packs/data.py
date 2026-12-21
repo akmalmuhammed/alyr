@@ -43,6 +43,7 @@ CORE_RULES = (
     "review_unanswered",
     "rating_low",
     FIRST_PARTY,
+    "season_hours",
 )
 
 
@@ -75,7 +76,7 @@ PACKS: tuple[dict, ...] = (
             _trade("cafe", "Café", "مقهى"),
             _trade("bakery", "Bakery and home kitchen", "مخبز ومطبخ منزلي"),
         ],
-        "rules": [],
+        "rules": ["app_hours"],
         "overlays": [],
     },
     {
@@ -124,7 +125,7 @@ PACKS: tuple[dict, ...] = (
             _trade("electronics", "Electronics", "إلكترونيات"),
             _trade("pharmacy", "Pharmacy", "صيدلية", "health"),
         ],
-        "rules": [],
+        "rules": ["app_hours"],
         "overlays": [],
     },
     {
