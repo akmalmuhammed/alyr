@@ -1,5 +1,5 @@
 import { Shell } from "./Shell";
-import { ContactButton } from "./Contact";
+import { Actions } from "./Contact";
 import { copy, type Locale } from "./copy";
 import type { PlanItem } from "./copyPricing";
 import { Icon } from "./brand";
@@ -48,7 +48,7 @@ export function PricingPage({ locale }: { locale: Locale }) {
             </h1>
             <p className="co-lead prc-lead">{v.lead}</p>
             <div className="prc-actions" data-hero-cta>
-              <ContactButton locale={locale} label={v.action} message={v.message} />
+              <Actions locale={locale} label={v.action} message={v.message} />
               <p className="prc-note">{v.note}</p>
             </div>
           </header>
