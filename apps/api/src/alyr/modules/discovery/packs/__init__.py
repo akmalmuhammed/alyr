@@ -4,6 +4,7 @@ keeps the business's choice; `service.py` holds the actions behind `/api/discove
 `/api/discovery/pack`. The engine (`engine.py`) builds the one registry in use."""
 
 from alyr.modules.discovery import words as _words
+from alyr.modules.discovery import words_family as _family_words
 from alyr.modules.discovery.packs import words as _pack_words
 from alyr.modules.discovery.packs.data import BUSINESS_TYPES, FIRST_PARTY, PACKS
 from alyr.modules.discovery.packs.registry import (
@@ -19,6 +20,7 @@ from alyr.modules.discovery.packs.registry import (
 
 _words.ERRORS.update(_pack_words.ERRORS)
 _words.STEP_SUMMARIES.update(_pack_words.STEP)
+_family_words.install(_words)
 
 __all__ = [
     "BUSINESS_TYPES",

@@ -43,6 +43,7 @@ from alyr.modules.discovery.connectors.base import (
     Receipt,
     Review,
     RunContext,
+    SitePages,
     Snapshot,
     Website,
     WriteContext,
@@ -210,7 +211,7 @@ def _with_overrides(place: PlaceSnapshot, overrides) -> PlaceSnapshot:
             else r
             for r in reviews
         ]
-    return PlaceSnapshot(place.location_id, listing, web, reviews)
+    return replace(place, listing=listing, website=web, reviews=reviews)
 
 
 def _place_at(location: Location, ordinal: int, stage: int, ctx, overrides) -> PlaceSnapshot:
@@ -340,6 +341,28 @@ def _review(ctx, branch, n, rating, days, who, body, replied=False, language="en
 
 
 THANKS = "Thank you for your visit. We are glad it went well."
+
+
+# What the sample's website is missing for the family checks, and until which stage: each branch
+# lacks one of the shop's own things, and at the last stage none does.
+PAGES_LACK: dict[str, tuple[int, frozenset[str]]] = {
+    "sadd": (2, frozenset({"booking", "order"})),
+    "industrial": (1, frozenset({"services"})),
+    "lusail": (2, frozenset({"areas"})),
+    "wakra": (1, frozenset({"menu", "delivery"})),
+}
+PAGES_HOLD = frozenset({"booking", "order", "services", "areas", "menu", "delivery"})
+
+
+def _pages(key: str, stage: int) -> SitePages:
+    """The branch's made-up pages. `stands_for` (`site_pages.py`): a made-up site cannot link to the
+    page of the shop it is shown on."""
+    until, lacks = PAGES_LACK.get(key, (0, frozenset()))
+    shown = PAGES_HOLD - lacks if stage < until else PAGES_HOLD
+    return SitePages(
+        4, complete=True, routes=frozenset({"form"}), stands_for=shown,
+        kinds={kind: f"{SITE}/{key}/{kind}" for kind in ("menu", "delivery") if kind in shown},
+    )
 
 
 def _branch(number: int, location: Location, stage: int, ctx: RunContext) -> PlaceSnapshot:
@@ -526,4 +549,4 @@ def _branch(number: int, location: Location, stage: int, ctx: RunContext) -> Pla
             _review(ctx, key, 1, 5, 30, "Majid L.", "Reliable every time.", True, reply=THANKS),
             _review(ctx, key, 2, 4, 14, "Sheikha A.", "كل شيء تمام.", True, "ar", "شكراً لكم."),
         ]
-    return PlaceSnapshot(location.id, listing, web, reviews)
+    return PlaceSnapshot(location.id, listing, web, reviews, pages=_pages(key, stage))

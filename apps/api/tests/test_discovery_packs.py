@@ -13,19 +13,21 @@ from alyr import presets, shop_templates
 from alyr.demo import build as demo_build
 from alyr.modules.agent import view as agent_view
 from alyr.modules.discovery import engine, packs, rules
-from alyr.modules.discovery.packs import data
+from alyr.modules.discovery.packs import data, family_rules
 from alyr.modules.items import columns
 from test_discovery_words import ARABIC, BANNED
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "packs" / "mobile_services.json"
 FAMILIES = ("food", "appointments", "home_services", "retail", "stays_schools", "online_only")
 RULE_IDS = [r.id for r in rules.RULES]
+FAMILY_IDS = [r.id for r in family_rules.FAMILY_RULES]
 
 
 def registry(*more: dict, first_party=(), business_types=None) -> packs.Registry:
     extra = {} if business_types is None else {"business_types": business_types}
     return packs.Registry.from_data(
-        list(data.PACKS) + list(more), RULE_IDS + list(first_party), first_party, **extra)
+        list(data.PACKS) + list(more), RULE_IDS + FAMILY_IDS + list(first_party), first_party,
+        **extra)
 
 
 # ── what there is ──────────────────────────────────────────────────────────────────────
@@ -39,7 +41,8 @@ def test_there_is_one_core_six_families_and_two_overlays_in_the_order_the_picker
 
 
 def test_the_core_holds_every_rule_and_every_first_party_rule():
-    assert engine.PACKS.select(None).rule_ids == tuple(r.id for r in engine.ALL_RULES)
+    assert engine.PACKS.select(None).rule_ids == tuple(
+        r.id for r in engine.ALL_RULES if r.id not in FAMILY_IDS)  # a family's are its own
     with_first_party = registry(first_party=("fp_hours_vs_orders",))
     assert with_first_party.select(None).rule_ids[-1] == "fp_hours_vs_orders"
     assert with_first_party.select("food", "bakery").owner["fp_hours_vs_orders"] == "core"
@@ -111,7 +114,9 @@ def test_an_online_seller_is_not_asked_for_an_address_on_its_website():
     assert seller.overlays == ("online_seller",)
     assert "website_location_missing" not in seller.rule_ids
     assert "website_location_missing" in reg.select("online_only", "wholesale").rule_ids
-    assert len(seller.rule_ids) == len(reg.select(None).rule_ids) - 1
+    # R5 3.2: no premises, so nothing asks for a listing or for more on it (six core checks less);
+    # its family brings two
+    assert len(seller.rule_ids) == len(reg.select(None).rule_ids) - 6 + 2
 
 
 def test_a_family_or_trade_that_is_not_there_is_refused():

@@ -16,6 +16,7 @@ Arabic is a draft for the native reviewer (ALY-66), each sentence whole, counts 
 
 from alyr.core.words import Noun, counted
 from alyr.modules.discovery import words as w
+from alyr.modules.discovery import words_family as famw
 from alyr.modules.discovery import words_firstparty as fpw
 
 PASS, FAIL, NOT_MEASURED = "pass", "fail", "not_measured"
@@ -306,6 +307,8 @@ _QUOTED = {
 def sentence(rule_id: str, state: str, evidence: list[dict] | None, lang: str) -> str | None:
     """What one check looked at and what it showed, in the reader's language (`en` or `ar`), or
     None for a rule or a state this module does not word (never shown as something else)."""
+    if rule_id in famw.SUBJECTS:
+        return famw.check_sentence(rule_id, state, evidence, lang)
     if rule_id in fpw.SUBJECTS:
         if state not in (PASS, FAIL, NOT_MEASURED):
             return None
