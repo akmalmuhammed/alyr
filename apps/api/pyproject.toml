@@ -8,7 +8,7 @@ dependencies = [
     "httpx>=0.27",
     "pydantic-settings>=2.6",
     "asyncpg>=0.30",
-    "resvg-py==0.5.0",
+    "resvg-py==0.6.0",
     "fonttools>=4.55",
     "pillow>=13,<14",
     "fpdf2>=2.8.9,<2.10",
@@ -17,7 +17,7 @@ dependencies = [
     # development dependency (the tests read PDFs with it); the API needs it now.
     "pypdfium2>=4.30",
     # Payment providers' keys are kept sealed (AES-256-GCM; ALY-17, core/payment_keys.py).
-    "cryptography>=50,<51",
+    "cryptography>=50,<52",
     # Discovery reads the owner's own website (connectors/website.py): extruct reads its
     # LocalBusiness JSON-LD and microdata, protego its robots.txt (both BSD-3-Clause).
     "extruct>=0.18",
@@ -26,7 +26,7 @@ dependencies = [
     # Google's libphonenumber, Apache-2.0 (modules/discovery/normalize.py).
     "phonenumbers>=9.0.44,<10",
     # Discovery's name matching within one script, with a written threshold; MIT.
-    "rapidfuzz>=3.14,<4",
+    "rapidfuzz>=3.14,<5",
 ]
 
 [dependency-groups]
